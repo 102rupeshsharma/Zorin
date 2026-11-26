@@ -922,6 +922,18 @@ private fun ControllerSettingsPanel(vm: MainViewModel, profile: ControllerProfil
         SmallChipButton("Reset size & opacity") {
             vm.updateAppearance { it.copy(buttonOpacity = 1f, buttonScale = 1f, stickScale = 1f) }
         }
+        // Per-joystick sensitivity (same values as Customize -> Analog, saved to this layout)
+        Text("Joystick sensitivity", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        Text("100 % = normal. Higher = the stick reaches full tilt with a shorter thumb move. Each stick has its own value.", color = neu.textDim, fontSize = 11.sp)
+        for (s in Stick.entries) {
+            val name = if (s == Stick.LEFT) "Left joystick" else "Right joystick"
+            SettingSlider(name, profile.stick(s).sensitivity, STICK_SENS_RANGE, "set_sens_${s.name}") { v ->
+                vm.updateStick(s) { it.copy(sensitivity = v) }
+            }
+        }
+        SmallChipButton("Reset joystick sensitivity") {
+            Stick.entries.forEach { s -> vm.updateStick(s) { it.copy(sensitivity = 1f) } }
+        }
         ExtraSettings(vm, profile, store)
     }
 }
@@ -1094,6 +1106,9 @@ private fun ComboEditor(
         }
     }
 }
+
+/** Same range as the Customize screen's stick sensitivity slider. */
+private val STICK_SENS_RANGE = 0.5f..2.5f
 
 @Composable
 private fun SettingSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onChange: (Float) -> Unit) {
