@@ -561,18 +561,22 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download ZORIN for Android (v3.11.1, 2.7 MB)](https://raw.githubusercontent.com/102rupeshsharma/PS2_Emulator/main/download/ZORIN.apk)**
+### **[⬇️ Download ZORIN for Android (v3.12.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/PadLink/main/download/ZORIN.apk?v=3.12.0)**
 
-Tap the link **on your Android phone**, open the downloaded file and tap **Install**. It installs over an
-older version, and your loadouts are kept.
+Tap the link **on your Android phone**, open the downloaded file and tap **Install**. The installer must say
+**ZORIN** (version 3.12.0); if it says PadLink, you opened an old download: delete the old `.apk` files in
+**Files → Download** and tap the link again.
 
-SHA-256: `88e56933f30b5bacb82a66221a6504303f5665f5314fae54b55332055d3e9518`
+**Coming from PadLink?** Uninstall PadLink first (this version is signed differently, so it cannot install
+over it). Your loadouts start fresh.
+
+SHA-256: `04e504cae483c42e105afa1bf0ab66ade23ab59910b82220da9e36eed886f4ad`
 
 ### 💻 2. PC app: only for PC games and ports
 
-### **[⬇️ Download ZorinBridge for Windows (v1.3.0, 52 MB)](https://raw.githubusercontent.com/102rupeshsharma/PS2_Emulator/main/download/ZorinBridge.exe)**
+### **[⬇️ Download ZorinBridge for Windows (v1.4.0, 52 MB)](https://raw.githubusercontent.com/102rupeshsharma/PadLink/main/download/ZorinBridge.exe?v=1.4.0)**
 
 Click the link **on your Windows 10/11 PC** (64-bit). Not needed for PCSX2 or other emulators. Setup:
 [PC games and ports: ZorinBridge](#-pc-games-and-ports-zorinbridge).
 
-SHA-256: `ab6b8928403f3a5a9601699930bdf720d7f4754750c647066e18c2ce4edff53f`
+SHA-256: `6b6b7f161e062257b7c7a54188b3522900f25c992b3b2feb4338b87956b1bea0`
