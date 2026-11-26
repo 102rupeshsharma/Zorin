@@ -1,7 +1,7 @@
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 using Xunit;
 
-namespace PadLinkBridge.Tests;
+namespace ZorinBridge.Tests;
 
 /// <summary>The virtual Xbox controller, as games would see it.</summary>
 internal sealed class FakeXboxPad : IVirtualPad, IDisposable
@@ -21,21 +21,21 @@ internal sealed class FakePhone(string id, string name)
     public PadHub? Hub;
     public string Id => id;
     public void Connect() => Hub?.OnDeviceFound(id, name);
-    public void Send(PadLinkReport r) => Hub?.OnReport(id, r.ToBytes());
-    public void Press(PadLinkButton b, sbyte lx = 0, sbyte ly = 0) =>
-        Send(new PadLinkReport(1 << ((int)b - 1), PadLinkReport.HatReleased, lx, ly, 0, 0));
-    public void Release() => Send(PadLinkReport.Neutral);
+    public void Send(ZorinReport r) => Hub?.OnReport(id, r.ToBytes());
+    public void Press(ZorinButton b, sbyte lx = 0, sbyte ly = 0) =>
+        Send(new ZorinReport(1 << ((int)b - 1), ZorinReport.HatReleased, lx, ly, 0, 0));
+    public void Release() => Send(ZorinReport.Neutral);
     public void Disconnect() => Hub?.OnDeviceLost(id);
 }
 
 /// <summary>
-/// PadLink Bridge as an on/off app: open it → Xbox mode, close it → normal controller again.
-/// A fake driver (records what games would see) and a fake phone (sends PadLink reports).
+/// ZorinBridge as an on/off app: open it → Xbox mode, close it → normal controller again.
+/// A fake driver (records what games would see) and a fake phone (sends ZORIN reports).
 /// </summary>
 public class XboxModeTests
 {
     private readonly List<FakeXboxPad> _pads = new();
-    private readonly FakePhone _phone = new(@"\\?\hid#phone1", "PadLink Gamepad");
+    private readonly FakePhone _phone = new(@"\\?\hid#phone1", "ZORIN Gamepad");
     private bool _driverInstalled = true;
     private bool _reading;
 
@@ -51,7 +51,7 @@ public class XboxModeTests
     {
         var mode = NewMode();
         Assert.Equal(XboxModeState.Off, mode.State);
-        Assert.Empty(_pads); // no Xbox controller exists: PadLink is the normal controller
+        Assert.Empty(_pads); // no Xbox controller exists: ZORIN is the normal controller
     }
 
     [Fact]
@@ -59,14 +59,14 @@ public class XboxModeTests
     {
         var mode = NewMode();
         Assert.True(mode.Start());
-        Assert.Equal(XboxModeState.WaitingForPadLink, mode.State);
+        Assert.Equal(XboxModeState.WaitingForZorin, mode.State);
         Assert.Empty(_pads); // no Xbox controller until a phone is there
 
         _phone.Connect();
         Assert.Equal(XboxModeState.On, mode.State);
         Assert.True(_pads[0].PluggedIn);
 
-        _phone.Press(PadLinkButton.Square, lx: 0, ly: -127); // run forward while attacking
+        _phone.Press(ZorinButton.Square, lx: 0, ly: -127); // run forward while attacking
         Assert.True(_pads[0].Seen.Has(XboxButtons.X));
         Assert.Equal(32767, _pads[0].Seen.LeftY);
 
@@ -75,7 +75,7 @@ public class XboxModeTests
         Assert.Equal(XboxState.Neutral, _pads[0].Seen); // released before unplugging
         Assert.False(_pads[0].PluggedIn);
         Assert.True(_pads[0].Disposed);
-        Assert.False(_reading); // PadLink is a normal controller again
+        Assert.False(_reading); // ZORIN is a normal controller again
     }
 
     [Fact]
@@ -88,8 +88,8 @@ public class XboxModeTests
         mode.Stop();
 
         // a late device scan or a report still in flight after Stop
-        Assert.False(hub.OnDeviceFound(@"\\?\hid#late", "PadLink Gamepad"));
-        hub.OnReport(_phone.Id, new PadLinkReport(1, PadLinkReport.HatReleased, 0, 0, 0, 0).ToBytes());
+        Assert.False(hub.OnDeviceFound(@"\\?\hid#late", "ZORIN Gamepad"));
+        hub.OnReport(_phone.Id, new ZorinReport(1, ZorinReport.HatReleased, 0, 0, 0, 0).ToBytes());
 
         Assert.Single(_pads);
         Assert.False(_pads[0].PluggedIn);
@@ -104,7 +104,7 @@ public class XboxModeTests
         {
             mode.Start();
             _phone.Connect();
-            _phone.Press(PadLinkButton.Cross);
+            _phone.Press(ZorinButton.Cross);
             Assert.True(_pads[round].Seen.Has(XboxButtons.A));
             mode.Stop();
             Assert.False(_pads[round].PluggedIn);
@@ -120,9 +120,9 @@ public class XboxModeTests
         var mode = NewMode();
         mode.Start();
         _phone.Connect();
-        _phone.Press(PadLinkButton.R1);
+        _phone.Press(ZorinButton.R1);
         _phone.Disconnect(); // phone walked away / Bluetooth dropped
-        Assert.Equal(XboxModeState.WaitingForPadLink, mode.State);
+        Assert.Equal(XboxModeState.WaitingForZorin, mode.State);
         Assert.Equal(XboxState.Neutral, _pads[0].Seen);
         Assert.False(_pads[0].PluggedIn);
 
@@ -163,7 +163,7 @@ public class XboxModeTests
 
         _driverInstalled = true; // user clicked Install driver
         Assert.True(mode.Start());
-        Assert.Equal(XboxModeState.WaitingForPadLink, mode.State);
+        Assert.Equal(XboxModeState.WaitingForZorin, mode.State);
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public class XboxModeTests
             {
                 var i = 0;
                 while (!cts.IsCancellationRequested)
-                    hub.OnReport(_phone.Id, new PadLinkReport(1 << (i++ % 12), PadLinkReport.HatReleased, 127, 127, -127, -127).ToBytes());
+                    hub.OnReport(_phone.Id, new ZorinReport(1 << (i++ % 12), ZorinReport.HatReleased, 127, 127, -127, -127).ToBytes());
             });
             await Task.Delay(5);
             mode.Stop();

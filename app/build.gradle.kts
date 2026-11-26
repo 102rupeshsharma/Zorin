@@ -15,8 +15,8 @@ android {
         applicationId = "com.ps2gamepad"
         minSdk = 28 // BluetoothHidDevice was added in API 28
         targetSdk = 35
-        versionCode = 32
-        versionName = "3.11.1"
+        versionCode = 33
+        versionName = "3.12.0"
     }
 
     // Release signing comes from keystore.properties (git-ignored, never committed).

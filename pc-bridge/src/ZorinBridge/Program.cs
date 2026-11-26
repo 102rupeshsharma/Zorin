@@ -1,4 +1,4 @@
-namespace PadLinkBridge;
+namespace ZorinBridge;
 
 internal static class Program
 {
@@ -7,18 +7,18 @@ internal static class Program
     {
         if (args.Length >= 2 && args[0] == "--selftest") return SelfTest.RunToFile(args[1]);
 
-        using var single = new Mutex(true, @"Local\PadLinkBridge.SingleInstance", out var first);
+        using var single = new Mutex(true, @"Local\ZorinBridge.SingleInstance", out var first);
         if (!first)
         {
-            MessageBox.Show("PadLink Bridge is already open. Look for its window in the taskbar.", "PadLink Bridge");
+            MessageBox.Show("ZorinBridge is already open. Look for its window in the taskbar.", "ZorinBridge");
             return 0;
         }
         ApplicationConfiguration.Initialize();
         // last safety net: any unexpected error shows a plain message instead of the .NET crash dialog
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>
-            MessageBox.Show("Something went wrong:\n\n" + e.Exception.Message + "\n\nPadLink Bridge keeps running. Please try again.",
-                "PadLink Bridge", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("Something went wrong:\n\n" + e.Exception.Message + "\n\nZorinBridge keeps running. Please try again.",
+                "ZorinBridge", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         TaskScheduler.UnobservedTaskException += (_, e) => e.SetObserved();
         Application.Run(new App());
         return 0;

@@ -1,20 +1,20 @@
-namespace PadLinkBridge.Core;
+namespace ZorinBridge.Core;
 
 /// <summary>What the window shows.</summary>
 public enum XboxModeState
 {
-    /// <summary>Stopped: PadLink is a normal controller (PCSX2, emulators).</summary>
+    /// <summary>Stopped: ZORIN is a normal controller (PCSX2, emulators).</summary>
     Off,
     /// <summary>The Xbox controller driver (ViGEmBus) is not installed yet.</summary>
     DriverMissing,
     /// <summary>Xbox mode on, no phone connected yet.</summary>
-    WaitingForPadLink,
+    WaitingForZorin,
     /// <summary>Xbox mode on: games see one Xbox controller per connected phone.</summary>
     On,
 }
 
 /// <summary>
-/// Xbox mode as a simple switch. Open PadLink Bridge → <see cref="Start"/>; close it → <see cref="Stop"/>
+/// Xbox mode as a simple switch. Open ZorinBridge → <see cref="Start"/>; close it → <see cref="Stop"/>
 /// (back to the normal controller). Every connected phone gets its own Xbox controller (<see cref="PadHub"/>).
 /// Stop releases every button and stick of every player, then unplugs all Xbox controllers, and nothing can
 /// plug them back in afterwards.
@@ -38,7 +38,7 @@ public sealed class XboxMode(Func<IVirtualPad> createPad, Func<PadHub, IDisposab
             lock (_lock)
             {
                 if (Hub == null) return _driverMissing ? XboxModeState.DriverMissing : XboxModeState.Off;
-                return Hub.Count > 0 ? XboxModeState.On : XboxModeState.WaitingForPadLink;
+                return Hub.Count > 0 ? XboxModeState.On : XboxModeState.WaitingForZorin;
             }
         }
     }

@@ -26,6 +26,11 @@
         android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
 
+    <!-- 3.12.0 (install-time, no prompt): game rumble and stronger button vibration. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 3.12.0 (install-time, no prompt): the optional PC link over Wi-Fi to ZorinBridge (local network only). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <uses-feature
         android:name="android.hardware.bluetooth"
         android:required="true" />

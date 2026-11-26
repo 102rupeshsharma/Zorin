@@ -187,6 +187,9 @@ class MainActivity : ComponentActivity() {
                 motionSource = com.ps2gamepad.motion.AndroidMotionSource(app),
                 laptopScanner = com.ps2gamepad.bluetooth.AndroidLaptopScanner(app) { bt.adapter },
                 playerPrefs = com.ps2gamepad.bluetooth.AndroidPlayerPrefs(app),
+                pcLink = com.ps2gamepad.link.UdpPcLink(logger),
+                rumble = com.ps2gamepad.feedback.AndroidRumble(app),
+                pressFeedback = com.ps2gamepad.feedback.AndroidPressFeedback(app),
                 batteryPercent = {
                     battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
                 },

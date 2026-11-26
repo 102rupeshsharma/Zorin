@@ -62,17 +62,36 @@ data class ControlStyle(
     val interactive: Boolean = true,
     val buttonStyle: ButtonStyle = ButtonStyle.REAL,
     val faceLabels: FaceLabels = FaceLabels.XBOX,
+    /** 3.12.0: press vibration strength ([HapticLevel.SYSTEM] = the phone's key click, as before). */
+    val hapticLevel: com.ps2gamepad.model.HapticLevel = com.ps2gamepad.model.HapticLevel.SYSTEM,
+    /** 3.12.0: a click sound on every press. */
+    val pressSound: Boolean = false,
+    /** 3.12.0: turbo presses per second. */
+    val turboHz: Int = com.ps2gamepad.model.PlayExtras.DEFAULT_TURBO_HZ,
 )
 
 val LocalControlStyle = compositionLocalOf { ControlStyle() }
+
+/** 3.12.0: stronger vibration and the click sound (null = only the phone's own key click). */
+val LocalPressFeedback = compositionLocalOf<com.ps2gamepad.feedback.PressFeedback?> { null }
+
+/** 3.12.0: where PC key buttons send their key (source, Windows virtual-key code, down). Null = nowhere. */
+val LocalPcKeys = compositionLocalOf<((String, Int, Boolean) -> Unit)?> { null }
 
 /** Haptic tick on press only (never on release: release must never wait for anything). */
 @Composable
 private fun rememberHaptic(): () -> Unit {
     val view = LocalView.current
     val style = LocalControlStyle.current
-    return remember(view, style.haptics) {
-        if (style.haptics) { { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) } } else { {} }
+    val fb = LocalPressFeedback.current
+    return remember(view, style.haptics, style.hapticLevel, style.pressSound, fb) {
+        val vibrate: () -> Unit = when {
+            !style.haptics -> { {} }
+            style.hapticLevel == com.ps2gamepad.model.HapticLevel.SYSTEM || fb == null ->
+                { { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) } }
+            else -> { { fb.vibrate(style.hapticLevel) } }
+        }
+        if (style.pressSound && fb != null) { { vibrate(); fb.click() } } else vibrate
     }
 }
 
@@ -141,8 +160,18 @@ fun DigitalButton(
     accent: Color? = null,
     /** 3.11.0: the user's own text; replaces the label (and the PlayStation symbol) when set. */
     customLabel: String? = null,
+    /** 3.12.0: Normal, Turbo (repeats while held) or Toggle (tap on, tap off). */
+    mode: com.ps2gamepad.model.ButtonMode = com.ps2gamepad.model.ButtonMode.NORMAL,
+    /** 3.12.0 (L2 / R2 only): also send an analog trigger depth from the finger's height on the button. */
+    analogTrigger: Boolean = false,
 ) {
     var pressed by remember(resetKey) { mutableStateOf(false) }
+    // 3.12.0: Toggle keeps the button down after the finger lifts; Turbo repeats it while held
+    var latched by remember(resetKey) { mutableStateOf(false) }
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    var lastDepth by remember(resetKey) { mutableIntStateOf(-1) }
+    val turboJob = remember(resetKey) { arrayOfNulls<Job>(1) }
+    val scope = rememberCoroutineScope()
     val haptic = rememberHaptic()
     val style = LocalControlStyle.current
     val skin = LocalSkin.current
@@ -151,13 +180,49 @@ fun DigitalButton(
     // REAL keys stay neutral with a coloured symbol, like a physical pad; GLOSSY uses the colour only as
     // a glow while pressed; the other styles colour the ring
     val ringColor = accent ?: faceColor?.takeIf { style.buttonStyle != ButtonStyle.REAL }
+    val turbo = mode == com.ps2gamepad.model.ButtonMode.TURBO
+    val toggle = mode == com.ps2gamepad.model.ButtonMode.TOGGLE
+    val analog = analogTrigger && mode == com.ps2gamepad.model.ButtonMode.NORMAL &&
+        (button == ControllerButton.L2 || button == ControllerButton.R2)
+    if (turbo || analog) DisposableEffect(resetKey, mode, analog) {
+        onDispose {
+            turboJob[0]?.cancel()
+            if (style.interactive && analog) input.setTriggerFrom(source, button, null)
+        }
+    }
     Box(
-        modifier.inputIfInteractive(resetKey) { pointers, t ->
+        (if (analog) modifier.onSizeChanged { area = it } else modifier).inputIfInteractive(resetKey) { pointers, t ->
             val now = pointers.isNotEmpty()
             input.reportPointers(if (source == ControllerInputManager.BASE_SOURCE) button.name else source, pointers.size)
+            if (analog) {
+                // top of the button = light press, bottom = fully pressed; sliding changes it
+                val depth = if (!now || area.height <= 0) -1
+                    else analogTriggerDepth(pointers.first().position.y / area.height)
+                if (depth != lastDepth) {
+                    lastDepth = depth
+                    input.setTriggerFrom(source, button, depth.takeIf { it >= 0 }, t)
+                }
+            }
             if (now != pressed) {
                 pressed = now
-                input.setButtonFrom(source, button, now, t)
+                when {
+                    toggle -> if (now) { latched = !latched; input.setButtonFrom(source, button, latched, t) }
+                    turbo -> {
+                        turboJob[0]?.cancel()
+                        if (now) {
+                            val half = (500L / style.turboHz.coerceIn(1, 60)).coerceAtLeast(10L)
+                            turboJob[0] = scope.launch {
+                                try {
+                                    while (true) {
+                                        input.setButtonFrom(source, button, true); delay(half)
+                                        input.setButtonFrom(source, button, false); delay(half)
+                                    }
+                                } finally { input.setButtonFrom(source, button, false) }
+                            }
+                        } else input.setButtonFrom(source, button, false, t)
+                    }
+                    else -> input.setButtonFrom(source, button, now, t)
+                }
                 if (now) haptic()
             }
         },
@@ -166,7 +231,14 @@ fun DigitalButton(
         Canvas(Modifier.fillMaxSize()) {
             val d = neuDepth(size)
             val inset = d * 0.8f
-            neuPath(keyPath(shape, inset), neu, pressed, d, accent = ringColor, style = style.buttonStyle)
+            neuPath(keyPath(shape, inset), neu, pressed || latched, d, accent = ringColor, style = style.buttonStyle)
+            // 3.12.0: a small mark shows the button's mode (T = turbo, dot = toggle, lit while latched)
+            if (turbo || toggle) {
+                val r = size.minDimension * 0.07f
+                val c = Offset(size.width - inset - r * 2.2f, inset + r * 2.2f)
+                drawCircle(if (latched || (turbo && pressed)) MODE_COLOR else MODE_COLOR.copy(alpha = 0.45f), radius = r, center = c)
+                if (turbo) drawCircle(Color.Black.copy(alpha = 0.5f), radius = r * 0.45f, center = c)
+            }
             if (style.showLabels && customLabel == null && faceIndex >= 0 && style.faceLabels == FaceLabels.PLAYSTATION) {
                 drawFaceMark(faceIndex, center, size.minDimension / 2 - inset, faceColor!!)
             }
@@ -175,7 +247,7 @@ fun DigitalButton(
             val text = customLabel ?: if (faceIndex >= 0) FaceColors.text(style.faceLabels, faceIndex) else label
             // own texts, and any text in a round or square key (e.g. START as a circle), shrink to fit
             val fit = customLabel != null || shape == KeyShape.CIRCLE || shape == KeyShape.SQUARE
-            Text(text, color = faceColor ?: if (pressed) skin.labelPressed else skin.label,
+            Text(text, color = faceColor ?: if (pressed || latched) skin.labelPressed else skin.label,
                 fontSize = if (fit) fitText(text, fontSize) else fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
@@ -522,6 +594,67 @@ fun StickDirectionButton(
         }
     }
 }
+
+/**
+ * 3.12.0: a PC keyboard key on the controller (needs the PC link over Wi-Fi). Held while the finger is down;
+ * released when the screen changes or inputs are reset.
+ */
+@Composable
+fun PcKeyButton(
+    id: String,
+    vk: Int,
+    resetKey: Int,
+    label: String,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    shape: KeyShape = KeyShape.ROUNDED,
+    input: ControllerInputManager? = null,
+) {
+    var pressed by remember(resetKey) { mutableStateOf(false) }
+    val haptic = rememberHaptic()
+    val style = LocalControlStyle.current
+    val neu = LocalNeu.current
+    val keys = LocalPcKeys.current
+    val source = "pckey_$id"
+    DisposableEffect(resetKey, vk) {
+        onDispose { if (style.interactive) keys?.invoke(source, vk, false) }
+    }
+    Box(
+        modifier.inputIfInteractive(resetKey) { pointers, _ ->
+            val now = pointers.isNotEmpty()
+            input?.reportPointers(source, pointers.size)
+            if (now != pressed) {
+                pressed = now
+                keys?.invoke(source, vk, now)
+                if (now) haptic()
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val d = neuDepth(size)
+            neuPath(keyPath(shape, d * 0.8f), neu, pressed, d, accent = PC_KEY_COLOR, style = style.buttonStyle)
+        }
+        if (style.showLabels) {
+            Text(label, color = if (style.buttonStyle == ButtonStyle.REAL || style.buttonStyle == ButtonStyle.GLOSSY) PC_KEY_COLOR else neu.label,
+                fontSize = fitText(label, fontSize), fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/** 3.12.0: analog trigger depth (0..255) for a finger at [fraction] (0 = top edge .. 1 = bottom) of the button. */
+fun analogTriggerDepth(fraction: Float): Int {
+    val f = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 1f
+    // the top edge is a light press, the lower 30 % is fully pressed
+    val v = MIN_TRIGGER_DEPTH + (1f - MIN_TRIGGER_DEPTH) * (f / 0.7f).coerceIn(0f, 1f)
+    return (v * 255f).toInt().coerceIn(1, 255)
+}
+
+private const val MIN_TRIGGER_DEPTH = 0.2f
+
+/** 3.12.0: mark of turbo / toggle buttons, and ring colour of PC key buttons. */
+val MODE_COLOR = Color(0xFFFFB020)
+val PC_KEY_COLOR = Color(0xFF7CE38B)
 
 /** Ring colour of stick-direction buttons. */
 val STICK_DIR_COLOR = Color(0xFF5AC8FA)

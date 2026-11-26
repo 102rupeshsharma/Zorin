@@ -1,9 +1,9 @@
 using System.Net;
 using System.Security.Cryptography;
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 using Xunit;
 
-namespace PadLinkBridge.Tests;
+namespace ZorinBridge.Tests;
 
 /// <summary>
 /// "Install driver" on a bad connection. The user's click got "504 Gateway Time-out" from GitHub and the app
@@ -17,7 +17,7 @@ public class InstallerDownloaderTests : IDisposable
         Convert.ToHexString(SHA256.HashData(Payload)), "https://example.invalid/page",
         ["https://api.example/asset", "https://github.example/download"]);
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "PadLinkBridgeTests", Guid.NewGuid().ToString("N"));
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ZorinBridgeTests", Guid.NewGuid().ToString("N"));
 
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 

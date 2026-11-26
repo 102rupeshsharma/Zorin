@@ -25,7 +25,7 @@ class FakeHid : HidController {
     var lastAutoConnect = true
     val autoConnectFlags = mutableListOf<Boolean>()
     /** Controller name the PC would see, and the name each register() used. */
-    var controllerName = "PadLink Gamepad"
+    var controllerName = "ZORIN Gamepad"
         private set
     val registeredNames = mutableListOf<String>()
     override fun setControllerName(name: String) { controllerName = name }

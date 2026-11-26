@@ -256,16 +256,16 @@ Automated (MOCK Bluetooth): PortraitAppTest (OrientationRuleTest 3, PortraitScre
 
 Automated (MOCK Bluetooth): ChooseLaptopViewModelTest (6), ChooseLaptopUiTest (4): all passed.
 
-## 4.15 PadLink Bridge 1.0.0 / 1.0.1 / 1.1.0 (Windows PC app) ⏳
+## 4.15 ZorinBridge 1.0.0 / 1.0.1 / 1.1.0 (Windows PC app) ⏳
 
-Automated: `dotnet test pc-bridge/PadLinkBridge.slnx`: **33 passed, 0 failed** (no mocks of the mapping;
+Automated: `dotnet test pc-bridge/ZorinBridge.slnx`: **33 passed, 0 failed** (no mocks of the mapping;
 the virtual controller is a recording fake, so these prove the bridge logic, not the driver).
 
 | Suite | Tests | Covers |
 |---|---|---|
-| ReportTests | 6 | PadLink report parsing: ID, length, every button bit, hat, axes, junk rejected |
+| ReportTests | 6 | ZORIN report parsing: ID, length, every button bit, hat, axes, junk rejected |
 | MapperTests | 15 | Every button → Xbox, all 9 hat values → D-pad, sticks full range, Y inverted (up = up) |
-| DeviceMatcherTests | 7 | Picks PadLink, never a real Xbox/Microsoft pad or a keyboard; HidHide instance ID; the real device list from the developer laptop |
+| DeviceMatcherTests | 7 | Picks ZORIN, never a real Xbox/Microsoft pad or a keyboard; HidHide instance ID; the real device list from the developer laptop |
 | PlaySessionTests | 5 | God of War session, 100 mashed reports in order with none lost, plug once, 4 threads, junk never presses anything |
 
 1.1.0: + XboxModeTests (10): open/play/close, stop/start, phone drop, no driver, stop while mashing. **54 passed.**
@@ -275,8 +275,8 @@ failure, connection reset retried, error page and cut-off/altered files rejected
 **44 passed, 0 failed.** `--selftest` 1.0.1 also downloaded the real ViGEmBus installer through the new
 route on the first try, size and SHA-256 matched: **ALL PASSED**.
 
-Real laptop (Windows 11, no ViGEmBus installed), `PadLinkBridge.exe --selftest`:
-**ALL PASSED**. Found 12 HID devices, picked **PadLink Gamepad** (report length 7), XInput callable.
+Real laptop (Windows 11, no ViGEmBus installed), `ZorinBridge.exe --selftest`:
+**ALL PASSED**. Found 12 HID devices, picked **ZORIN Gamepad** (report length 7), XInput callable.
 Window opened (screenshot checked at the laptop's DPI), second copy refused, tray app closes.
 
 | # | Test on a real PC | Expected | Result |
@@ -292,7 +292,7 @@ Window opened (screenshot checked at the laptop's DPI), second copy refused, tra
 | B9 | 1.1.0 on/off with the real driver and the phone connected (XInput count) | 0 before, 1 when opened, 0 after Stop, 1 after Start, 0 after closing | ✅ 0 → 1 → 0 → 1 → 0, process ended (automated UI clicks on the laptop) |
 | B10 | 1.1.0 window | status, Stop/Start, how-to readable at the laptop's scaling | ✅ checked on screenshots (ON and OFF) |
 
-## 4.16 Two players (PadLink 3.6.0 + Bridge 1.2.0) ⏳
+## 4.16 Two players (ZORIN 3.6.0 + Bridge 1.2.0) ⏳
 
 Automated, phone (MOCK Bluetooth): PlayerSlotTest (3), TwoPlayersViewModelTest (7: two phones connected
 and pressing at once, each registers under its own name; locked while connected; re-register after a
@@ -305,8 +305,8 @@ XInput, player 1 = slot 1 with only A, player 2 = slot 2 with only B, both remov
 
 | # | Test on real hardware | Expected | Result |
 |---|---|---|---|
-| M1 | Phone 2 set to P2, paired | PC lists "PadLink" and "PadLink P2" | ⏳ |
-| M2 | Both phones connected, `joy.cpl` | "PadLink Gamepad" and "PadLink Gamepad P2" both react to their own phone | ⏳ |
+| M1 | Phone 2 set to P2, paired | PC lists "ZORIN" and "ZORIN P2" | ⏳ |
+| M2 | Both phones connected, `joy.cpl` | "ZORIN Gamepad" and "ZORIN Gamepad P2" both react to their own phone | ⏳ |
 | M3 | PCSX2: Port 1 = phone 1, Port 2 = phone 2, Mortal Kombat versus | Each phone moves its own fighter | ⏳ |
 | M4 | Bridge open, both phones connected | XBOX MODE ON · 2 PLAYERS, P1 → Xbox 1, P2 → Xbox 2 | ⏳ |
 | M5 | PC fighting game, 2 players | Each phone controls its own player | ⏳ |
@@ -320,7 +320,7 @@ Automated (MOCK Bluetooth): ConnectAnyLaptopViewModelTest (9), ConnectAnyLaptopU
 |---|---|---|---|
 | L1 | Used laptop B last; only laptop A switched on; tap Connect | Tries B, after ~8 s connects to A | ⏳ |
 | L2 | Next Connect | A first | ⏳ |
-| L3 | Laptop A removed PadLink; Choose a laptop → Connect on A | "A did not answer" card after ~8 s | ⏳ |
+| L3 | Laptop A removed ZORIN; Choose a laptop → Connect on A | "A did not answer" card after ~8 s | ⏳ |
 | L4 | Pair again (A in Add device) | Code on both screens, connects to A | ⏳ |
 | L5 | Phone blocks removing the pairing | Open Bluetooth settings card | ⏳ |
 

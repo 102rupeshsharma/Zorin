@@ -11,6 +11,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\PadLinkBridge.Core\PadLinkBridge.Core.csproj" />
+    <ProjectReference Include="..\..\src\ZorinBridge.Core\ZorinBridge.Core.csproj" />
   </ItemGroup>
 </Project>

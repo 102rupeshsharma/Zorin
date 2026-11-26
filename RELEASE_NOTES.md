@@ -1,13 +1,61 @@
 # Release notes
 
-## PadLink 3.11.1 (versionCode 32), 2026-11-15: new app icon
+## ZORIN 3.12.0 (versionCode 33) + ZorinBridge 1.4.0, 2026-11-26: turbo, toggle, rumble, Wi-Fi, mouse & keyboard
+
+Everything new is **off by default**: with no new setting turned on, the controller, its HID descriptor and every
+report are byte for byte those of 3.11.1 (checked by tests).
+
+- **New name: PadLink is now ZORIN, PadLink Bridge is now ZorinBridge** (app name, Bluetooth name "ZORIN" /
+  "ZORIN P2", controller name "ZORIN Gamepad", ZorinBridge.exe, every text and document). Upgrades keep working:
+  the phone still recognises its old Bluetooth names ("PadLink", "PadLink P2", "PS2 Gamepad") so it never saves
+  them as the phone's own name; ZorinBridge still finds phones named "PadLink…" (until they are paired again), reads
+  PadLink Bridge's settings file on its first start, and removes the old "start with Windows" entry. The app
+  package (com.ps2gamepad) is unchanged, so it installs over the old app. The PCSX2 controller line still matches
+  (its ID does not contain the name). Older entries below use the new names too.
+
+- **Turbo / Toggle** per button (Edit → tap a button → Press). Turbo repeats while held (4–30 per second,
+  Settings → Turbo speed); Toggle holds the button after one tap and lets go after the next. Works on L1/L2/R1/R2,
+  L3/R3, Select/Start, the face buttons and added buttons; per layout. The button still sends its own HID button.
+- **Ghost mode** (Settings): the controls fade to a chosen opacity 1.5 s after the last touch and come back on the
+  next touch.
+- **Button feel** (Settings): Off / Phone default (the old key click) / Light / Medium / Strong press vibration,
+  and a click sound.
+- **Analog L2/R2 + vibration** (Settings, all layouts, opt-in, pair again once): the descriptor gains a Slider
+  (L2) and a Dial (R2), 0..255, appended after every existing item so buttons 1-20 and X/Y/Z/Rz keep their
+  numbers, plus output report 2 for rumble. Report lengths tell every layout apart: 6 / 7 (diagonals) /
+  8 (triggers) / 9 (both). "Analog trigger feel" (per layout): the finger's height on L2/R2 sets the depth; the
+  digital L2/R2 is still pressed, so existing bindings work. The neutral report sent at connect now has the
+  registered length (it was always 6 bytes, also with the diagonal buttons on).
+- **Game rumble**: ZorinBridge forwards the game's rumble (ViGEm) to the phone, over Bluetooth (output report
+  2) or Wi-Fi, repeated every second while it runs; the phone stops by itself 3 s after the last message, on
+  disconnect and in the background. Strength slider (0 = never).
+- **Tilt steering** (☰ → Tilt, Settings): the phone's roll against gravity steers the left stick's X; dead zone,
+  full-lock angle, centre, invert. The thumb on the left stick wins. Shares the sensors with gyro aim (one
+  listener); both stop when not on the controller.
+- **Stats** (☰ → Stats): reports/s, in-app delay, Wi-Fi ping, battery.
+- **PC link over Wi-Fi** (Settings, all layouts): UDP 47820 to ZorinBridge, found by broadcast or a typed
+  address. Carries rumble, ping (once a second), mouse & keyboard (☰ → Mouse/Keys: touchpad with tap / two-finger
+  tap / two-finger scroll, hold-able mouse buttons, common keys, text typing) and PC key buttons in the layout
+  editor. "Controller goes over: Wi-Fi" sends the controller only over Wi-Fi (never both), always with the trigger
+  bytes. Lost datagrams are corrected: full state repeated every 250 ms, sequence numbers drop late ones.
+- **ZorinBridge 1.4.0**: Wi-Fi server, **Allow / Block** for every new phone address (remembered; nothing it
+  sends is used before Allow), Wi-Fi card with the PC's address and connected phones, keys sent as scan codes
+  (games read them), analog triggers to the Xbox triggers, rumble back to the phone, reads the new report
+  lengths. A phone whose Wi-Fi link restarts keeps its player number.
+- Permissions: INTERNET and VIBRATE (install-time, no prompt).
+- Tests: Android 468 (34 new: descriptor/report layouts, fit between layouts, rumble parsing, triggers, tilt,
+  link protocol, view model with mock Wi-Fi/rumble, real UI turbo/toggle/menu/touchpad), Bridge 111 (28 new
+  incl. a real UDP round trip on loopback). Not yet checked on real hardware: rumble on the phone motor, the
+  Slider/Dial axes in joy.cpl / PCSX2, Wi-Fi on a home network, SendInput in games.
+
+## ZORIN 3.11.1 (versionCode 32), 2026-11-15: new app icon
 
 - **App icon** (requested with a screenshot): the old icon was a plain picture, so the launcher shrank it
   into its circle and a black square showed inside. It is now an adaptive icon: white background like the
   other apps, filled edge to edge by the launcher, with a PS5-style controller (touchpad, light bar, D-pad,
   △ ○ ✕ □, two sticks) inside the safe zone. No code changes.
 
-## PadLink 3.11.0 (versionCode 31), 2026-11-16: your own button text, shapes, delete any button
+## ZORIN 3.11.0 (versionCode 31), 2026-11-16: your own button text, shapes, delete any button
 
 - **Own text** (requested): Edit → tap a button → **Text**, up to 6 characters (e.g. L1 → "JUMP"); **Reset**
   gives the normal name back. Works on L1/L2/R1/R2, L3/R3, Select/Start, the four face buttons (replaces the
@@ -25,13 +73,13 @@
   button, every shape in every style, delete L1/L2/R1/R2 with ✕ and bring L2 back, add a button with own text
   and shape, Cancel discards, D-pad/sticks delete only, each layout keeps its own). Checked on screenshots.
 
-## PadLink 3.10.1 (versionCode 30), 2026-11-16: Mapping mode records the right sign in Azahar
+## ZORIN 3.10.1 (versionCode 30), 2026-11-16: Mapping mode records the right sign in Azahar
 
 - **Fix (reported with a screenshot): in Azahar, Right recorded "Axis 0-" and Down "Axis 1-"** (C-Stick:
   "Axis 2-", "Axis 3-"); the diagonals (Button 12-19) were right. Cause, found in Azahar's source
   (src/input_common/sdl/sdl_impl.cpp, SDLButtonPoller::GetNextInput): when a box is clicked, Azahar takes the
   FIRST value it sees on an axis as that axis's rest position. 3.10.0 jumped from 0 straight to full, so Azahar
-  decided the axis rests at full and recorded the release (back to 0) as "-". Windows itself read PadLink
+  decided the axis rests at full and recorded the release (back to 0) as "-". Windows itself read ZORIN
   correctly (checked on the laptop: 20 buttons, every axis resting at the middle).
 - **Fix:** in Mapping mode a straight direction now rises 20 % → 80 % → 100 % (50 ms apart). The first step
   tells the emulator where the middle is, the 80 % step is recorded as the press with the right sign. A started
@@ -42,7 +90,7 @@
   Button 12-19) with 3.10.1, also for flicks held 0-49 ms; ramp timing, sliding to another direction,
   Mapping off / release-all mid-ramp, both sticks. With the ramp disabled 4 of them fail (checked).
 
-## PadLink 3.10.0 (versionCode 29), 2026-11-16: Mapping mode, 8 codes per joystick
+## ZORIN 3.10.0 (versionCode 29), 2026-11-16: Mapping mode, 8 codes per joystick
 
 - **Reported:** dragging the joystick up-left / up-right in Azahar still recorded "Axis 1-" (the same as Up):
   a joystick only has an X and a Y axis, so it can give 4 codes, not 8.
@@ -65,7 +113,7 @@
   16 different single signals; menu, banner, unavailable message, leaving the controller, other buttons).
   12 of them fail when Mapping mode is disabled in the code (checked). **Not yet checked in Azahar itself.**
 
-## PadLink 3.9.0 (versionCode 28) + PadLink Bridge 1.3.0, 2026-11-15: every stick direction on its own input
+## ZORIN 3.9.0 (versionCode 28) + ZorinBridge 1.3.0, 2026-11-15: every stick direction on its own input
 
 - **Reported:** in a 3DS emulator, Up Left and Up Right both became "Axis 1-" (and both downs "Axis 1+"), so
   diagonals acted the same. A stick diagonal is two axes and each emulator box stores one input.
@@ -79,7 +127,7 @@
   an Own button still moves the stick.
 - Reports always have the registered descriptor's length (the setting can change before pairing again); the
   saved choice is applied at the moment of registering (a test caught a start-up race here).
-- **PadLink Bridge 1.3.0:** reads the diagonal byte and turns a held diagonal button into that stick's full
+- **ZorinBridge 1.3.0:** reads the diagonal byte and turns a held diagonal button into that stick's full
   diagonal for Xbox games; still finds the phone with the longer report.
 - **README:** the 3.8.0 advice to press a stick direction button into an emulator's diagonal box was wrong
   (that binds one axis); new section "Mapping every stick direction": use Set Analog Stick, or the diagonal
@@ -89,7 +137,7 @@
   (83 total). Bridge self-test on the laptop with the real driver: all passed. **Not yet checked:** pairing
   with the diagonal descriptor on Windows and binding in the 3DS emulator.
 
-## PadLink 3.8.0 (versionCode 27), 2026-11-15: stick diagonals, hide buttons, 10 loadouts
+## ZORIN 3.8.0 (versionCode 27), 2026-11-15: stick diagonals, hide buttons, 10 loadouts
 
 - **Stick direction buttons** (requested: "3DS emulators let me set up-left, up-right, down-left, down-right
   for both sticks"). **Edit → + Stick ↗** adds a button for the left or right stick in any of 8 directions,
@@ -109,7 +157,7 @@
   stick ↘ button and press it (right stick 127/127, no button); each loadout keeps its own labels and hidden
   buttons; 10 loadouts). Loadout limit tests updated to 10.
 
-## PadLink 3.7.1 (versionCode 26), 2026-11-10: Back closes the ☰ menu
+## ZORIN 3.7.1 (versionCode 26), 2026-11-10: Back closes the ☰ menu
 
 - **Fix: Back did not close the ☰ menu (or the Settings panel) inside the controller** (reported). Back now
   closes what is open first: the menu, then Settings, then the layout editor. Only with nothing open does the
@@ -118,7 +166,7 @@
   game; Back closes Settings, then the double Back leaves; Back twice with the menu open never leaves. All 3
   fail without the fix.
 
-## PadLink 3.7.0 (versionCode 25), 2026-11-09: Glossy buttons, Switch / 3DS labels, one-button top bar
+## ZORIN 3.7.0 (versionCode 25), 2026-11-09: Glossy buttons, Switch / 3DS labels, one-button top bar
 
 - **New button style: Glossy** (requested, after pictures of PS4/PS5 and Switch/3DS style buttons): dark
   glossy body with a soft grey rim and a sheen on top; the symbol carries the colour; pressed = darker body
@@ -136,27 +184,27 @@
   tapping outside presses nothing, held buttons released, Glossy + Switch labels from the tiles still send
   Triangle = button 4, every style x label set draws). Existing tests now open the menu first, as a user does.
 
-## PadLink 3.6.2 (versionCode 24), 2026-11-09: "Pair & connect" pairs a game controller, not a phone
+## ZORIN 3.6.2 (versionCode 24), 2026-11-09: "Pair & connect" pairs a game controller, not a phone
 
-- **Fix: after "Pair & connect" the PC said "PadLink Connected" but the app said it could not connect**
+- **Fix: after "Pair & connect" the PC said "ZORIN Connected" but the app said it could not connect**
   (reported). "Pair & connect" paired first and started the gamepad only afterwards. Windows reads the
   phone's services while pairing, so it saw a plain phone (no game controller) and never opened the
   gamepad connection. Now the gamepad starts first (without connecting to any old laptop), and pairing
   begins only once it is ready; if it cannot start, nothing is paired. "Make this phone visible" already
   did it in this order.
 - A laptop paired the wrong way before (by 3.5.0-3.6.1 "Pair & connect") must be paired again once: on
-  the laptop remove PadLink, then on the phone Connect → "did not answer" → **Pair again**.
+  the laptop remove ZORIN, then on the phone Connect → "did not answer" → **Pair again**.
 - Tests: ChooseLaptopViewModelTest updated to the new order + 3 new (gamepad fails to start → no pairing;
   never ready → stops waiting; already running → pairs at once); 1 UI test updated.
 
-## PadLink 3.6.1 (versionCode 23), 2026-11-09: connect to any of your laptops
+## ZORIN 3.6.1 (versionCode 23), 2026-11-09: connect to any of your laptops
 
 - **Fix: back at the first laptop, the phone kept trying the other one** (reported: "I connected laptop A,
   then laptop B; now at A it still shows B and I cannot connect"). Connect only ever tried the laptop used
   last. Now **Connect tries the laptop used last, then every other paired laptop** (8 s each) until one
   answers, and the one that answered is tried first next time. The start screen names the laptop being
   tried. A laptop that connects by itself (Connect clicked in Windows) is accepted at once.
-- **Fix: "cannot connect to RUPESH" with no way out.** When a laptop removed PadLink but the phone still
+- **Fix: "cannot connect to RUPESH" with no way out.** When a laptop removed ZORIN but the phone still
   remembered the laptop, "Pair & connect" skipped pairing (the phone thought it was paired) and the
   connection failed silently. Now a laptop you pick that does not answer shows **"… did not answer"**
   with steps and a **Pair again** button: the phone removes its old pairing, pairs fresh and connects.
@@ -168,16 +216,16 @@
   trying; one laptop tried once), ConnectAnyLaptopUiTest (2, real UI). **Not yet checked on the real phone
   and laptops**, especially whether this phone (POCO F6, Android 16) lets the app remove a pairing.
 
-## PadLink 3.6.0 (versionCode 22) + PadLink Bridge 1.2.0, 2026-11-09: two players on one PC
+## ZORIN 3.6.0 (versionCode 22) + ZorinBridge 1.2.0, 2026-11-09: two players on one PC
 
 - **Two (up to four) phones on one PC**, e.g. Mortal Kombat player 1 vs player 2, in PS2 emulators
-  (normal controls) and PC games (Xbox controls with PadLink Bridge). Requested by the user.
-- **Phone app 3.6.0: Player P1-P4** on the start screen. P1 keeps the old names ("PadLink" / "PadLink
-  Gamepad"), so a phone that is already paired keeps working. P2 is "PadLink P2" / "PadLink Gamepad P2",
+  (normal controls) and PC games (Xbox controls with ZorinBridge). Requested by the user.
+- **Phone app 3.6.0: Player P1-P4** on the start screen. P1 keeps the old names ("ZORIN" / "ZORIN
+  Gamepad"), so a phone that is already paired keeps working. P2 is "ZORIN P2" / "ZORIN Gamepad P2",
   so the PC, PCSX2 and the Bridge can tell the phones apart. The controller's top bar shows a **P1/P2
   badge**. The player can only be changed while not connected; a started gamepad is stopped so the next
   Connect registers under the new name.
-- **PadLink Bridge 1.2.0: one Xbox controller per phone.** Every PadLink phone is read on its own
+- **ZorinBridge 1.2.0: one Xbox controller per phone.** Every ZORIN phone is read on its own
   thread and drives only its own Xbox controller; the player number comes from the phone's name.
   One phone dropping out releases and unplugs only that player. The window shows one line per player
   (`P1 ● Xbox 1 …`).
@@ -190,17 +238,17 @@
   by Windows, player 1 with only A, player 2 with only B, both removed on stop: passed 6 runs out of 6.
   **Not yet checked:** two real phones on one PC, PCSX2 2-player and a PC fighting game.
 
-## PadLink Bridge 1.1.0 (Windows PC app), 2026-11-09: a simple on/off app
+## ZorinBridge 1.1.0 (Windows PC app), 2026-11-09: a simple on/off app
 
-- **PadLink Bridge now works like a switch** (requested by the user): open it → Xbox mode (games see an
-  Xbox controller once the phone connects); close it → Xbox mode stops and PadLink is a normal
-  controller again (PCSX2, emulators). A big **XBOX MODE ON / WAITING FOR PADLINK / OFF** status and
+- **ZorinBridge now works like a switch** (requested by the user): open it → Xbox mode (games see an
+  Xbox controller once the phone connects); close it → Xbox mode stops and ZORIN is a normal
+  controller again (PCSX2, emulators). A big **XBOX MODE ON / WAITING FOR ZORIN / OFF** status and
   one **Start / Stop Xbox mode** button.
 - **No tray, no start with Windows**: closing the window ends the app completely. The start-with-Windows
   entry created by 1.0.0/1.0.1 is removed on the first start.
-- **One driver only (ViGEmBus).** The "Hide the original PadLink" option (HidHide) was removed: a hidden
-  PadLink stays hidden after the Bridge is closed, which would break the normal controller. If an older
-  version hid PadLink, the window shows **Show PadLink** to undo it.
+- **One driver only (ViGEmBus).** The "Hide the original ZORIN" option (HidHide) was removed: a hidden
+  ZORIN stays hidden after the Bridge is closed, which would break the normal controller. If an older
+  version hid ZORIN, the window shows **Show ZORIN** to undo it.
 - Stopping always releases every button and stick first, then unplugs the Xbox controller, and nothing
   can plug it back in afterwards (late scans and reports are ignored).
 - The background device scan can no longer close the app on an error.
@@ -211,7 +259,7 @@
   after Start, 0 after closing the window (process ended); `--selftest` with the real driver: the
   virtual Xbox controller was seen by Windows with A pressed.
 
-## PadLink Bridge 1.0.1 (Windows PC app), 2026-11-09: "Install driver" no longer crashes
+## ZorinBridge 1.0.1 (Windows PC app), 2026-11-09: "Install driver" no longer crashes
 
 - **Fix: clicking Install driver showed "Unhandled exception … 504 (Gateway Time-out)"** (reported by
   the user). GitHub's download link was timing out, and the app neither caught the error nor retried.
@@ -228,27 +276,27 @@
   cut-off and altered downloads, every route down). 44 automated tests, all passed. `--selftest` now
   also downloads and verifies the real ViGEmBus installer: passed on the developer laptop, first try.
 
-## PadLink Bridge 1.0.0 (Windows PC app), 2026-11-08: PadLink as an Xbox controller in every PC game
+## ZorinBridge 1.0.0 (Windows PC app), 2026-11-08: ZORIN as an Xbox controller in every PC game
 
-- **New Windows app, PadLink Bridge** (`download/PadLinkBridge.exe`, source in `pc-bridge/`). Many PC
+- **New Windows app, ZorinBridge** (`download/ZorinBridge.exe`, source in `pc-bridge/`). Many PC
   games and ports (e.g. the God of War 3 PC port) only accept Xbox (XInput) controllers and ignore
-  PadLink. The Bridge reads PadLink's Bluetooth HID reports on the PC and feeds a virtual
+  ZORIN. The Bridge reads ZORIN's Bluetooth HID reports on the PC and feeds a virtual
   **Xbox 360 controller** (ViGEmBus driver), so games see a real Xbox controller. The phone app is
   unchanged and still works on its own for emulators.
 - Fixed button map: ✕→A, ○→B, □→X, △→Y, L1/R1→LB/RB, L2/R2→LT/RT (full), Select/Start→Back/Start,
   L3/R3, D-pad (all 8 directions), both sticks at full range (up stays up).
-- Every PadLink report goes straight to the Xbox controller on its own thread: no queue, no polling delay.
+- Every ZORIN report goes straight to the Xbox controller on its own thread: no queue, no polling delay.
   When the phone disconnects, every button and stick is released and the controller is unplugged.
-- Setup window with 3 steps: **Install driver** (official ViGEmBus 1.22.0 installer), **PadLink
+- Setup window with 3 steps: **Install driver** (official ViGEmBus 1.22.0 installer), **ZORIN
   connected**, **Test** (plugs a test controller, presses A and checks that Windows' XInput sees it).
-- **Hide the original PadLink from games** with HidHide (optional, recommended), so a game never sees
+- **Hide the original ZORIN from games** with HidHide (optional, recommended), so a game never sees
   two controllers.
 - Runs in the tray (PL icon: grey = waiting, green = active), starts with Windows (can be turned off),
   one copy at a time, no admin rights except the driver installers.
-- Tests: 33 automated tests (report parsing, the full button/stick map, picking PadLink among other
+- Tests: 33 automated tests (report parsing, the full button/stick map, picking ZORIN among other
   controllers including the real device list from a Windows 11 laptop, a God of War play session,
   100-report button mashing in order, 4 threads at once, junk reports). `--selftest` on the real
-  laptop: passed (found the paired PadLink Gamepad). **Not yet checked:** the driver install, the
+  laptop: passed (found the paired ZORIN Gamepad). **Not yet checked:** the driver install, the
   Test button and a game, on a PC with ViGEmBus installed.
 
 ## 3.5.0 (versionCode 21), 2026-11-08: choose between laptops, search and pair new ones
@@ -295,7 +343,7 @@
 - **Start screen in portrait** (the controller and every other screen stay landscape). Same content as
   before, in one column: status, one big button, "Shown on your PC as", controller preview, tiles.
 - **One Connect button, nothing automatic before it.** Opening the app only names the phone
-  "PadLink"; the gamepad is not started and nothing connects until you tap **Connect**. Connect then:
+  "ZORIN"; the gamepad is not started and nothing connects until you tap **Connect**. Connect then:
   - starts the gamepad and connects to the laptop used last, or
   - if no laptop is known yet, makes the phone visible so the laptop can pair.
   The status shows "Connecting…" (up to 20 s), then **Open Controller** once connected. The other
@@ -406,12 +454,12 @@
   handle (drag to resize) and, for added buttons, a red x to delete.
 - Tests: 314 (312 passed, 2 skipped). The Samsung fix is not yet confirmed on that phone.
 
-## 2.0.0 (versionCode 14), 2026-11-07: PadLink, battery saver, UPI support
+## 2.0.0 (versionCode 14), 2026-11-07: ZORIN, battery saver, UPI support
 
-- **New name: PadLink** (it is more than a PS2 pad: emulators, PC games with keyboard + mouse,
+- **New name: ZORIN** (it is more than a PS2 pad: emulators, PC games with keyboard + mouse,
   gyro). App name, home screen, the phone's Bluetooth name shown in Windows, the HID service
   name and the README/docs. A phone still named "PS2 Gamepad" by an older version is renamed to
-  "PadLink" and that old name is never stored as the phone's own name. A PC paired before keeps
+  "ZORIN" and that old name is never stored as the phone's own name. A PC paired before keeps
   working; Windows may show the old name until it is paired again. The package id is unchanged, so
   2.0.0 installs over older versions and keeps all settings.
 - **Battery saver (ON by default)**, in the controller Settings and PC profiles & settings. While a
@@ -420,7 +468,7 @@
   brightness and refresh rate.
 - **No idle wake-ups:** the Bluetooth sender thread now sleeps until a report is queued (it used to
   wake 4 times a second).
-- README: UPI QR code and UPI IDs in "Support this project"; APK file renamed to `download/PadLink.apk`.
+- README: UPI QR code and UPI IDs in "Support this project"; APK file renamed to `download/ZORIN.apk`.
 - Tests: 311 (309 passed, 2 skipped). Battery and heat savings are not measured on the phone yet.
 
 ## 1.9.0 (versionCode 13), 2026-11-07: separate face buttons, free layout editing, theme fix

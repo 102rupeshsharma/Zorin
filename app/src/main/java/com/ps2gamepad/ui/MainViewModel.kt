@@ -69,6 +69,12 @@ class MainViewModel(
     private val laptopScanner: com.ps2gamepad.bluetooth.LaptopScanner? = null,
     /** Which player this phone is (two or more phones on one PC). */
     private val playerPrefs: com.ps2gamepad.bluetooth.PlayerPrefs = com.ps2gamepad.bluetooth.InMemoryPlayerPrefs(),
+    /** 3.12.0: Wi-Fi link to ZorinBridge (null in tests that do not need it). */
+    private val pcLink: com.ps2gamepad.link.PcLink? = null,
+    /** 3.12.0: game rumble on the phone motor (null in tests that do not need it). */
+    private val rumble: com.ps2gamepad.feedback.Rumble? = null,
+    /** 3.12.0: stronger press vibration and click sound (null = only the phone's own key click). */
+    val pressFeedback: com.ps2gamepad.feedback.PressFeedback? = null,
 ) : ViewModel() {
 
     private val uptime = uptimeMs
@@ -80,8 +86,104 @@ class MainViewModel(
     val hidState: StateFlow<HidState> = hid.state
     val senderStats: StateFlow<SenderStats> = hid.stats
 
-    val input = ControllerInputManager(sink = { report, t -> hid.sendReport(report, t) }, clock = uptimeMs)
+    /** 3.12.0: the controller goes over the Wi-Fi link instead of Bluetooth (setting on). */
+    val wifiController: Boolean get() = profiles.value.pcLink.wifiController && pcLink != null
+
+    // 3.12.0: with "controller over Wi-Fi" reports go only to the Wi-Fi link (never both: the PC would see two pads)
+    val input = ControllerInputManager(
+        sink = { report, t -> if (wifiController) pcLink?.sendReport(report) == true else hid.sendReport(report, t) },
+        clock = uptimeMs,
+    )
     val gamepad: StateFlow<GamepadState> = input.state
+
+    // ------------------------------------------------------------------ 3.12.0: PC link over Wi-Fi, rumble, stats
+
+    /** State of the Wi-Fi link to ZorinBridge (always OFF without a link). */
+    val linkState: StateFlow<com.ps2gamepad.link.LinkState> = pcLink?.state ?: MutableStateFlow(com.ps2gamepad.link.LinkState())
+    /** Last link state seen (declared before init: the collector may run while init is still going). */
+    private var previousLink = com.ps2gamepad.link.LinkState()
+
+    /** True when this phone's inputs reach the PC: Bluetooth connected, or the Wi-Fi controller connected. */
+    fun inputsReachPc(hidConnected: Boolean = hidState.value.isConnected, link: com.ps2gamepad.link.LinkState = linkState.value): Boolean =
+        if (wifiController) link.connected else hidConnected
+
+    private val _statsHud = MutableStateFlow(false)
+    /** Small on-screen readout of reports/s, delay, ping and battery (session only). */
+    val statsHud: StateFlow<Boolean> = _statsHud.asStateFlow()
+    fun setStatsHud(on: Boolean) { _statsHud.value = on }
+
+    /** Starts / stops the Wi-Fi link to match the setting (only while the app is visible). */
+    fun refreshLink() {
+        val l = pcLink ?: return
+        val cfg = profiles.value.pcLink
+        if (cfg.enabled && inForeground) {
+            val p = _player.value
+            l.start(com.ps2gamepad.link.LinkConfig(cfg.pcAddress.trim(), p, cfg.controllerOverWifi, "ZORIN Wi-Fi" + if (p > 1) " P$p" else ""))
+        } else {
+            l.stop()
+        }
+    }
+
+    fun updatePcLink(f: (com.ps2gamepad.model.PcLinkSettings) -> com.ps2gamepad.model.PcLinkSettings) {
+        val before = profiles.value.pcLink
+        val after = f(before).let { it.copy(pcAddress = it.pcAddress.trim().take(64)) }
+        if (after == before) return
+        if (before.wifiController != after.wifiController) input.releaseAll() // nothing may stay held on the old way
+        settings.update { it.copy(pcLink = after) }
+        input.advancedReports = profiles.value.advancedController || after.wifiController
+        if (before.enabled != after.enabled) log.add(if (after.enabled) "PC link over Wi-Fi: on" else "PC link over Wi-Fi: off")
+        if (before.wifiController != after.wifiController) log.add(if (after.wifiController) "Controller goes over Wi-Fi" else "Controller goes over Bluetooth")
+        refreshLink()
+    }
+
+    /** 3.12.0: game rumble strength (0 = never vibrate for games). */
+    fun setRumbleStrength(v: Float) {
+        val s = if (v.isFinite()) v.coerceIn(0f, 1f) else 1f
+        settings.update { it.copy(rumbleStrength = s) }
+        if (s == 0f) rumble?.stop()
+    }
+
+    private fun onRumble(strong: Int, weak: Int) {
+        val r = rumble ?: return
+        if (strong == 0 && weak == 0) r.stop() else r.play(strong, weak, profiles.value.rumbleStrength)
+    }
+
+    /** PC keys held through the Wi-Fi link (key buttons and the keyboard panel). */
+    private val heldPcKeys = HashMap<String, Int>()
+
+    /** A PC key pressed / released by [source] (a key button, the keyboard panel). Needs the Wi-Fi link. */
+    fun setPcKey(source: String, vk: Int, down: Boolean) {
+        val l = pcLink ?: return
+        val keys = synchronized(heldPcKeys) {
+            if (down) heldPcKeys[source] = vk else heldPcKeys.remove(source)
+            heldPcKeys.values.toSet()
+        }
+        l.setKeys(keys)
+    }
+
+    /** One short key press (keyboard panel). */
+    fun tapPcKey(vk: Int) {
+        val src = "tap_$vk"
+        setPcKey(src, vk, true)
+        viewModelScope.launch { delay(PC_KEY_TAP_MS); setPcKey(src, vk, false) }
+    }
+
+    fun releasePcKeys() {
+        val had = synchronized(heldPcKeys) { heldPcKeys.isNotEmpty().also { heldPcKeys.clear() } }
+        if (had) pcLink?.setKeys(emptySet())
+        pcLink?.setMouseButtons(0)
+    }
+
+    fun moveMouse(dx: Int, dy: Int, wheel: Int = 0) = pcLink?.moveMouse(dx, dy, wheel)
+    fun setMouseButtons(buttons: Int) = pcLink?.setMouseButtons(buttons)
+    fun sendPcText(text: String) = pcLink?.sendText(text)
+
+    /** One mouse click (touchpad tap): button down, then up. */
+    fun clickMouse(button: Int) {
+        val l = pcLink ?: return
+        l.setMouseButtons(button)
+        viewModelScope.launch { delay(PC_KEY_TAP_MS); l.setMouseButtons(0) }
+    }
 
     private val _permission = MutableStateFlow(PermissionState.REQUIRED)
     val permission: StateFlow<PermissionState> = _permission.asStateFlow()
@@ -113,6 +215,8 @@ class MainViewModel(
     /** The sensors are running and drive the right stick. */
     val gyroRunning: StateFlow<Boolean> = _gyroRunning.asStateFlow()
     @Volatile private var gyroAim: com.ps2gamepad.motion.GyroAimEngine? = null
+    /** Orders gyro samples against stopping the gyro (see [refreshMotion]). */
+    private val motionLock = Any()
     private var windowFocused = true
 
     /** Gyro on/off for the loadout in use (top bar of the controller). */
@@ -130,14 +234,19 @@ class MainViewModel(
      */
     fun refreshMotion() {
         val source = motionSource ?: return
-        val aim = settings.store.value.active.gyroAim
-        val want = aim.enabled && source.status.usable && inForeground && windowFocused &&
+        val active = settings.store.value.active
+        val aim = active.gyroAim
+        val tilt = active.extras.tilt
+        val canRun = source.status.usable && inForeground && windowFocused &&
             _screen.value == Screen.CONTROLLER && !_editMode.value
+        val want = aim.enabled && canRun
+        // 3.12.0: tilt steering shares the same sensors (one listener for both)
+        val wantTilt = tilt.enabled && canRun
         val engine = gyroAim
         if (want && engine == null) {
             val e = com.ps2gamepad.motion.GyroAimEngine().also { it.settings = aim }
             gyroAim = e
-            if (source.start { sample -> onMotionSample(e, sample) }) {
+            if (startSensors(source)) {
                 _gyroRunning.value = true
                 log.add("Gyro aim started")
             } else {
@@ -145,19 +254,89 @@ class MainViewModel(
                 log.add("Gyro aim: sensors not available")
             }
         } else if (!want && engine != null) {
-            source.stop()
-            gyroAim = null
+            if (!wantTilt) stopSensors(source)
+            // Under motionLock: a sample already in flight on the sensor thread can no longer write
+            // its value AFTER this centring (that left the right stick stuck off-centre with gyro off).
+            synchronized(motionLock) {
+                gyroAim = null
+                input.setGyroStick(com.ps2gamepad.controller.StickVector.ZERO)
+            }
             _gyroRunning.value = false
-            input.setGyroStick(com.ps2gamepad.controller.StickVector.ZERO)
         }
         gyroAim?.settings = aim
+
+        val steer = tiltEngine
+        if (wantTilt && steer == null) {
+            tiltEngine = com.ps2gamepad.motion.TiltSteerEngine().also { it.settings = tilt }
+            if (startSensors(source)) log.add("Tilt steering started")
+            else { tiltEngine = null; log.add("Tilt steering: sensors not available") }
+        } else if (!wantTilt && steer != null) {
+            if (gyroAim == null) stopSensors(source)
+            synchronized(motionLock) {
+                tiltEngine = null
+                input.setTiltStick(com.ps2gamepad.controller.StickVector.ZERO)
+            }
+        }
+        tiltEngine?.settings = tilt
     }
 
-    /** Sensor thread. */
-    private fun onMotionSample(e: com.ps2gamepad.motion.GyroAimEngine, sample: com.ps2gamepad.motion.MotionSample) {
-        if (e !== gyroAim) return // stopped meanwhile
-        val v = e.onSample(sample) ?: return
-        input.setGyroStick(v)
+    /** 3.12.0: tilt steering engine while it runs (left stick from the phone's tilt). */
+    @Volatile private var tiltEngine: com.ps2gamepad.motion.TiltSteerEngine? = null
+    private var sensorsRunning = false
+
+    private fun startSensors(source: com.ps2gamepad.motion.MotionSource): Boolean {
+        if (sensorsRunning) return true
+        sensorsRunning = source.start(::onMotionSample)
+        return sensorsRunning
+    }
+
+    private fun stopSensors(source: com.ps2gamepad.motion.MotionSource) {
+        if (!sensorsRunning) return
+        source.stop()
+        sensorsRunning = false
+    }
+
+    /** Sensor thread: every sample goes to the gyro aim and the tilt steering, whichever is on. */
+    private fun onMotionSample(sample: com.ps2gamepad.motion.MotionSample) {
+        val e = gyroAim
+        if (e != null) {
+            val v = e.onSample(sample)
+            if (v != null) synchronized(motionLock) {
+                if (e === gyroAim) input.setGyroStick(v) // not stopped while this sample was being computed
+            }
+        }
+        val t = tiltEngine
+        if (t != null) {
+            val v = t.onSample(sample)
+            if (v != null) synchronized(motionLock) {
+                if (t === tiltEngine) input.setTiltStick(v)
+            }
+        }
+    }
+
+    /** 3.12.0: tilt steering on/off for the loadout in use. */
+    fun setTiltEnabled(on: Boolean) = updateExtras { it.copy(tilt = it.tilt.copy(enabled = on)) }
+
+    /** 3.12.0: the way the phone is held right now counts as "straight". False when the tilt is not measured yet. */
+    fun calibrateTiltCenter(): Boolean {
+        val a = tiltEngine?.angleDeg ?: return false
+        if (!a.isFinite()) return false
+        updateExtras { it.copy(tilt = it.tilt.copy(centerAngle = a)) }
+        log.add("Tilt steering centre set (%.1f°)".format(a))
+        return true
+    }
+
+    /** 3.12.0: per-loadout extras (turbo, ghost mode, button feel, analog triggers, tilt). */
+    fun updateExtras(f: (com.ps2gamepad.model.PlayExtras) -> com.ps2gamepad.model.PlayExtras) {
+        settings.update { s -> ProfileManager.updateActive(s) { it.copy(extras = f(it.extras)) } }
+        refreshMotion()
+    }
+
+    /** 3.12.0: Normal / Turbo / Toggle for a built-in button of the loadout in use. */
+    fun setButtonMode(id: ControlId, mode: com.ps2gamepad.model.ButtonMode) {
+        if (id !in ControlId.customizable) return
+        input.releaseAll() // a toggled button must not stay held under its old mode
+        updateExtras { it.copy(buttonModes = if (mode == com.ps2gamepad.model.ButtonMode.NORMAL) it.buttonModes - id else it.buttonModes + (id to mode)) }
     }
 
     /** Window focus is back (after a dialog, the notification shade...). */
@@ -183,7 +362,7 @@ class MainViewModel(
 
     /**
      * Called whenever the app comes to the foreground (and after permissions are granted). 3.3.0:
-     * it only names the phone "PadLink". Nothing connects until the user taps Connect
+     * it only names the phone "ZORIN". Nothing connects until the user taps Connect
      * ([connectNow]). After that, the existing behaviour stays: the gamepad is re-registered when
      * the app comes back, and a lost connection is retried.
      */
@@ -523,7 +702,7 @@ class MainViewModel(
     val player: StateFlow<Int> = _player.asStateFlow()
 
     /**
-     * Makes this phone player [n]: the PC then shows it as "PadLink P2" / "PadLink Gamepad P2".
+     * Makes this phone player [n]: the PC then shows it as "ZORIN P2" / "ZORIN Gamepad P2".
      * Only while not connected (the PC reads the names when it connects). A started gamepad is stopped,
      * so the next Connect registers with the new name. Returns false when it was not changed.
      */
@@ -540,6 +719,7 @@ class MainViewModel(
             _connectRequested.value = false
         }
         if (permission.value == PermissionState.GRANTED && bluetoothState.value == BluetoothState.ENABLED) applyPhoneName()
+        refreshLink() // the Wi-Fi link introduces itself with the player number
         return true
     }
 
@@ -559,6 +739,33 @@ class MainViewModel(
         viewModelScope.launch {
             settings.store.map { it.diagonalButtons }.distinctUntilChanged().collect { hid.setExtendedReports(it); input.extendedReports = it }
         }
+        // 3.12.0: analog triggers + rumble descriptor, and the trigger bytes (also always sent over the Wi-Fi link)
+        viewModelScope.launch {
+            settings.store.map { it.advancedController to it.pcLink.wifiController }.distinctUntilChanged().collect { (adv, wifi) ->
+                hid.setAdvancedReports(adv)
+                input.advancedReports = adv || wifi
+            }
+        }
+        hid.setRumbleListener(::onRumble)
+        pcLink?.setRumbleListener(::onRumble)
+        // the saved PC link setting is applied once it is loaded
+        viewModelScope.launch { settings.store.map { it.pcLink }.distinctUntilChanged().collect { refreshLink() } }
+        viewModelScope.launch { linkState.collect(::onLinkState) }
+    }
+
+    private fun onLinkState(s: com.ps2gamepad.link.LinkState) {
+        val prev = previousLink
+        previousLink = s
+        if (prev.connected == s.connected) return
+        if (s.connected) {
+            log.add("PC link: connected to ${s.pcName ?: s.pcAddress ?: "ZorinBridge"}")
+            if (wifiController) input.releaseAll() // fresh baseline for the PC
+        } else {
+            log.add("PC link: disconnected")
+            rumble?.stop()
+            if (wifiController) { input.releaseAll(); input.onHostLost() }
+            releasePcKeys()
+        }
     }
 
     // ------------------------------------------------------------------ inputs from the Activity
@@ -574,6 +781,7 @@ class MainViewModel(
     fun onForeground() {
         inForeground = true
         refreshMotion()
+        refreshLink()
         refreshBondedHosts()
         if (wantRegistered && hidState.value.registration == RegistrationState.NotRegistered) {
             log.add("Back in foreground: HID registration was dropped by the system, registering again")
@@ -586,6 +794,9 @@ class MainViewModel(
         inForeground = false
         refreshMotion()
         input.releaseAll()
+        releasePcKeys()
+        rumble?.stop()
+        refreshLink()
     }
 
     /** Activity paused / lost window focus: never leave buttons held on the host. */
@@ -629,6 +840,8 @@ class MainViewModel(
                 // 3.9.0: the descriptor follows the SAVED choice at the moment of registering (no race with collectors)
                 val diag = profiles.value.diagonalButtons
                 hid.setExtendedReports(diag); input.extendedReports = diag
+                val adv = profiles.value.advancedController
+                hid.setAdvancedReports(adv); input.advancedReports = adv || profiles.value.pcLink.wifiController
                 log.add("Registering HID gamepad...")
                 hid.register(autoConnectPlugged = !userDisconnected && chosenHost == null && !waitingForNewLaptop)
             }
@@ -722,8 +935,27 @@ class MainViewModel(
         settings.update { it.copy(diagonalButtons = on) }
         hid.setExtendedReports(on)
         input.extendedReports = on
-        log.add(if (on) "Diagonal buttons ON: on the PC remove PadLink and pair again once, then Connect"
-                else "Diagonal buttons OFF: on the PC remove PadLink and pair again once, then Connect")
+        log.add(if (on) "Diagonal buttons ON: on the PC remove ZORIN and pair again once, then Connect"
+                else "Diagonal buttons OFF: on the PC remove ZORIN and pair again once, then Connect")
+        if (wantRegistered || hidState.value.registration != RegistrationState.NotRegistered) {
+            unregister()
+            _connectRequested.value = false
+        }
+    }
+
+    /**
+     * 3.12.0: "Analog L2/R2 + vibration" on/off (all layouts). Like the diagonal buttons, the new controller
+     * description is only used from the next registration: a running gamepad is stopped (Connect again) and the PC
+     * must pair again once.
+     */
+    fun setAdvancedController(on: Boolean) {
+        if (profiles.value.advancedController == on) return
+        settings.update { it.copy(advancedController = on) }
+        hid.setAdvancedReports(on)
+        input.advancedReports = on || profiles.value.pcLink.wifiController
+        if (!on) rumble?.stop()
+        log.add(if (on) "Analog L2/R2 + vibration ON: on the PC remove ZORIN and pair again once, then Connect"
+                else "Analog L2/R2 + vibration OFF: on the PC remove ZORIN and pair again once, then Connect")
         if (wantRegistered || hidState.value.registration != RegistrationState.NotRegistered) {
             unregister()
             _connectRequested.value = false
@@ -940,6 +1172,7 @@ class MainViewModel(
             input.releaseAll()
         } else if (wasConnected && !s.isConnected) {
             _connectedSince.value = null
+            if (!(pcLink != null && linkState.value.connected)) rumble?.stop() // the Bluetooth PC is gone: so is its rumble
             // Stop, clear touches, reset state. The sink already drops reports while disconnected.
             input.releaseAll()
             input.onHostLost()
@@ -979,11 +1212,16 @@ class MainViewModel(
         const val NEW_LAPTOP_WAIT_MS = 3_000L
         /** ...and at most this long for the app to be visible again after the pairing dialog. */
         const val FOREGROUND_WAIT_MS = 120_000L
+        /** How long a tapped PC key / mouse click is held. */
+        const val PC_KEY_TAP_MS = 40L
     }
 
     override fun onCleared() {
         motionSource?.stop()
         gyroAim = null
+        tiltEngine = null
+        rumble?.stop()
+        pcLink?.close()
         reconnectJob?.cancel()
         input.releaseAll()
         cleanup()

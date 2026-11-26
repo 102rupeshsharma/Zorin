@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 
-namespace PadLinkBridge.Core;
+namespace ZorinBridge.Core;
 
 /// <summary>An official driver installer: where to get it and exactly what it must be.</summary>
 public sealed record DriverInstaller(string Name, string FileName, long Size, string Sha256, string ReleasePage, IReadOnlyList<string> Sources)
@@ -17,7 +17,7 @@ public sealed record DriverInstaller(string Name, string FileName, long Size, st
             "https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe",
         ]);
 
-    /// <summary>HidHide 1.5.230 (hides the original PadLink from games), signed by Nefarius Software Solutions e.U.</summary>
+    /// <summary>HidHide 1.5.230 (hides the original ZORIN from games), signed by Nefarius Software Solutions e.U.</summary>
     public static readonly DriverInstaller HidHide = new(
         "HidHide", "HidHide_1.5.230_x64.exe", 8078016,
         "f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6",
@@ -58,7 +58,7 @@ public sealed class InstallerDownloader(HttpClient http, int attemptsPerSource =
                 try
                 {
                     using var req = new HttpRequestMessage(HttpMethod.Get, url);
-                    req.Headers.UserAgent.ParseAdd("PadLinkBridge/1.3.0");
+                    req.Headers.UserAgent.ParseAdd("ZorinBridge/1.4.0");
                     req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
                     using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                     if (!resp.IsSuccessStatusCode)

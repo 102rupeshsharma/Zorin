@@ -1,13 +1,13 @@
 using System.Text.RegularExpressions;
 
-namespace PadLinkBridge.Core;
+namespace ZorinBridge.Core;
 
 /// <summary>One connected phone as the window shows it.</summary>
 public sealed record PlayerView(string Id, int Player, string Name, int? XboxSlot, XboxState Current);
 
 /// <summary>
-/// Two (up to four) phones on one PC: every connected PadLink gets its own Xbox controller.
-/// The player number comes from the phone ("PadLink Gamepad P2" → player 2, plain "PadLink Gamepad" →
+/// Two (up to four) phones on one PC: every connected ZORIN gets its own Xbox controller.
+/// The player number comes from the phone ("ZORIN Gamepad P2" → player 2, plain "ZORIN Gamepad" →
 /// player 1); a phone without a free number takes the lowest free one. Each phone has its own
 /// <see cref="BridgeEngine"/>, so player 1's buttons can never reach player 2's controller.
 /// Thread-safe: every phone is read on its own thread.
@@ -42,17 +42,20 @@ public sealed partial class PadHub(Func<IVirtualPad> createPad)
     [GeneratedRegex(@"\bP([1-4])\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex NumberedName();
 
-    /// <summary>"PadLink Gamepad P2" → 2, "PadLink Gamepad" / "PS2 Gamepad" → 1, anything else → null.</summary>
+    /// <summary>"ZORIN Gamepad P2" → 2, "ZORIN Gamepad" / "PS2 Gamepad" → 1, anything else → null.</summary>
     public static int? PlayerFromName(string? name)
     {
         if (name == null) return null;
         var m = NumberedName().Match(name.Trim());
-        if (m.Success && DeviceMatcher.NameLooksLikePadLink(name)) return int.Parse(m.Groups[1].Value);
-        return DeviceMatcher.NameLooksLikePadLink(name) ? 1 : null;
+        if (m.Success && DeviceMatcher.NameLooksLikeZorin(name)) return int.Parse(m.Groups[1].Value);
+        return DeviceMatcher.NameLooksLikeZorin(name) ? 1 : null;
     }
 
-    /// <summary>A phone appeared: plug in its own Xbox controller. False when full, already known or stopped.</summary>
-    public bool OnDeviceFound(string id, string? name)
+    /// <summary>
+    /// A phone appeared: plug in its own Xbox controller. False when full, already known or stopped.
+    /// [rumbleOut] (3.12.0): sends game rumble to this phone (Bluetooth output report or Wi-Fi); null = cannot.
+    /// </summary>
+    public bool OnDeviceFound(string id, string? name, Action<byte, byte>? rumbleOut = null)
     {
         lock (_lock)
         {
@@ -63,11 +66,46 @@ public sealed partial class PadHub(Func<IVirtualPad> createPad)
             var taken = _players.Values.Select(p => p.Player).ToHashSet();
             var wanted = PlayerFromName(name);
             var player = wanted is int w && !taken.Contains(w) ? w : Enumerable.Range(1, MaxPlayers).First(n => !taken.Contains(n));
-            _players[id] = new Entry(engine, pad, player, name ?? "PadLink");
-            engine.OnPadLinkFound(name);
+            // rumble goes to the phone itself and to a Wi-Fi link of the same player (Bluetooth controller + Wi-Fi link)
+            engine.RumbleOut = (l, s) =>
+            {
+                rumbleOut?.Invoke(l, s);
+                Action<byte, byte>[] extra;
+                lock (_lock) extra = _companions.Values.Where(c => c.Player == player).Select(c => c.Rumble).ToArray();
+                foreach (var c in extra) c(l, s);
+            };
+            _players[id] = new Entry(engine, pad, player, name ?? "ZORIN");
+            engine.OnZorinFound(name);
         }
         Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>The player number phone [id] was given, or null.</summary>
+    public int? PlayerOf(string id) { lock (_lock) return _players.TryGetValue(id, out var e) ? e.Player : null; }
+
+    // ------------------------------------------------------------------ 3.12.0 Wi-Fi companions
+
+    private sealed record Companion(int Player, Action<byte, byte> Rumble);
+    private readonly Dictionary<string, Companion> _companions = new();
+
+    /// <summary>
+    /// A phone whose controller goes over Bluetooth also has the Wi-Fi link open: it gets the rumble of the Xbox
+    /// controller with the same player number.
+    /// </summary>
+    public void SetCompanion(string key, int player, Action<byte, byte> rumble)
+    {
+        lock (_lock) { if (!_closed) _companions[key] = new Companion(player, rumble); }
+    }
+
+    public void RemoveCompanion(string key) { lock (_lock) _companions.Remove(key); }
+
+    /// <summary>About once a second: running rumble is sent again (the phone stops by itself without it).</summary>
+    public void Tick()
+    {
+        List<BridgeEngine> engines;
+        lock (_lock) engines = _players.Values.Select(p => p.Engine).ToList();
+        foreach (var e in engines) e.RepeatRumble();
     }
 
     /// <summary>One report from phone [id]: goes only to that phone's Xbox controller.</summary>
@@ -100,7 +138,8 @@ public sealed partial class PadHub(Func<IVirtualPad> createPad)
             all = _players.Values.ToList();
             _players.Clear();
         }
-        foreach (var e in all) Release(e);
+        foreach (var e in all) Release(e); // rumble stop still reaches Wi-Fi companions
+        lock (_lock) _companions.Clear();
         if (all.Count > 0) Changed?.Invoke();
     }
 

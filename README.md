@@ -1,14 +1,14 @@
-# PadLink: your phone as a Bluetooth controller
+# ZORIN: your phone as a Bluetooth controller
 
-**PadLink** turns an Android phone into a simple **Bluetooth game controller** for a Windows PC. Windows
+**ZORIN** turns an Android phone into a simple **Bluetooth game controller** for a Windows PC. Windows
 sees a normal game controller, so PCSX2 and other emulators can use it.
 
 **There are two apps. Which one do you need?**
 
 | You want to play… | Install |
 |---|---|
-| **Emulators** (PCSX2, PPSSPP, Dolphin, RetroArch…) | 📱 **PadLink** on the phone. Nothing on the PC. |
-| **PC games and ports** (Steam games, God of War 3 PC port, anything that wants an Xbox controller) | 📱 **PadLink** on the phone **and** 💻 **PadLink Bridge** on the PC |
+| **Emulators** (PCSX2, PPSSPP, Dolphin, RetroArch…) | 📱 **ZORIN** on the phone. Nothing on the PC. |
+| **PC games and ports** (Steam games, God of War 3 PC port, anything that wants an Xbox controller) | 📱 **ZORIN** on the phone **and** 💻 **ZorinBridge** on the PC |
 
 Both downloads are at the [bottom of this page](#-download).
 
@@ -27,12 +27,12 @@ Both downloads are at the [bottom of this page](#-download).
 
 ## ⚡ In 30 seconds
 
-1. Install **PadLink** on your phone ([Download](#-download) at the bottom of this page).
-2. Pair the phone with your laptop over Bluetooth (the laptop lists it as **PadLink**).
+1. Install **ZORIN** on your phone ([Download](#-download) at the bottom of this page).
+2. Pair the phone with your laptop over Bluetooth (the laptop lists it as **ZORIN**).
 3. In your emulator, bind each button once.
-4. Every next time: open PadLink → tap **Connect** → **Open Controller** → play.
-5. Playing PC games or ports (not emulators)? Also install **PadLink Bridge** on the PC
-   ([guide](#-pc-games-and-ports-padlink-bridge)). It makes PadLink an Xbox controller.
+4. Every next time: open ZORIN → tap **Connect** → **Open Controller** → play.
+5. Playing PC games or ports (not emulators)? Also install **ZorinBridge** on the PC
+   ([guide](#-pc-games-and-ports-zorinbridge)). It makes ZORIN an Xbox controller.
 
 The full guide below walks you through each step.
 
@@ -50,8 +50,8 @@ sideways (landscape) by itself; when you leave the controller it turns back.
 
 ### Step 1: Install the app on your phone
 
-1. Open this page **on your phone** and tap **⬇️ Download PadLink** at the [bottom of this page](#-download).
-2. When the download finishes, tap the notification (or open **Files → Downloads**) and tap `PadLink.apk`.
+1. Open this page **on your phone** and tap **⬇️ Download ZORIN** at the [bottom of this page](#-download).
+2. When the download finishes, tap the notification (or open **Files → Downloads**) and tap `ZORIN.apk`.
 3. If the phone asks, tap **Settings** → turn on **Allow from this source** → go back → **Install**.
 4. If Play Protect warns *"unknown app"*, tap **More details → Install anyway**. It warns because the
    app is not from the Play Store.
@@ -59,12 +59,12 @@ sideways (landscape) by itself; when you leave the controller it turns back.
 ### Step 2: Connect the phone to the laptop (first time only)
 
 1. Turn **Bluetooth ON** on both the phone and the laptop.
-2. Open **PadLink** on the phone and tap **Allow** when it asks for Bluetooth access.
-   The app renames the phone's Bluetooth name to **"PadLink"** so you can find it easily.
+2. Open **ZORIN** on the phone and tap **Allow** when it asks for Bluetooth access.
+   The app renames the phone's Bluetooth name to **"ZORIN"** so you can find it easily.
 3. Tap the big **Connect** button and press **Allow** on the popup (it makes the phone visible to
-   the laptop for pairing). PadLink never connects on its own: nothing happens until you tap Connect.
+   the laptop for pairing). ZORIN never connects on its own: nothing happens until you tap Connect.
 4. On the laptop: **Settings → Bluetooth & devices → Add device → Bluetooth**.
-5. Click **PadLink** in the list. A code appears on **both** screens: if it matches, press **Connect**
+5. Click **ZORIN** in the list. A code appears on **both** screens: if it matches, press **Connect**
    on the laptop and **Pair** on the phone.
 6. The app shows **Connected ✓**. Done!
 
@@ -73,15 +73,15 @@ sideways (landscape) by itself; when you leave the controller it turns back.
 > answers. To pick one yourself, tap **Choose another laptop / pair a new one** under the Connect button:
 > a list of your paired laptops with a **Connect** button on each, **Search for laptops** to find and pair
 > a new one from the phone, and **Make this phone visible** to pair from the laptop instead.
-> A laptop that **does not answer** (its pairing broke, e.g. it removed PadLink) gets a **Pair again** button.
+> A laptop that **does not answer** (its pairing broke, e.g. it removed ZORIN) gets a **Pair again** button.
 
-> **Used an older version before?** On the laptop, go to **Bluetooth & devices → PadLink** (or
+> **Used an older version before?** On the laptop, go to **Bluetooth & devices → ZORIN** (or
 > "PS2 Gamepad") **→ ⋯ → Remove device**, then do Step 2 again. Needed only once.
 
 ### Step 3: Check that Windows sees the controller
 
 1. On the laptop, press **Win + R**, type `joy.cpl` and press **Enter**.
-2. Select **PadLink** → **Properties**.
+2. Select **ZORIN** → **Properties**.
 3. On the phone tap **Open Controller** → pick **Default** → press buttons and move the sticks.
    The numbers and the crosshair in the Windows window should light up and move.
 
@@ -96,11 +96,11 @@ sideways (landscape) by itself; when you leave the controller it turns back.
    so bind each button by hand. More help: [PCSX2_CONFIGURATION.md](PCSX2_CONFIGURATION.md).
 
 **Other emulators** (RetroArch, PPSSPP, DuckStation, Dolphin…): open the emulator's
-**controller / input settings**, pick **PadLink** (or the generic gamepad), and bind each button the same way.
+**controller / input settings**, pick **ZORIN** (or the generic gamepad), and bind each button the same way.
 
 ### Step 5: Play
 
-Every next time: turn on Bluetooth on both devices → open **PadLink** → tap **Connect** (it connects
+Every next time: turn on Bluetooth on both devices → open **ZORIN** → tap **Connect** (it connects
 to the laptop you used last) → when it says **Connected ✓**, tap **Open Controller** → pick your loadout → play. **Keep the app open while you play** (Android stops
 Bluetooth controllers that run in the background).
 
@@ -170,25 +170,30 @@ Scroll down inside the Settings panel to see everything. Tap **Close** to go bac
   hidden buttons, button style, face labels (e.g. △ ○ ✕ □ in one, Y B A X in another), sizes, combos,
   stick direction buttons and gyro. A new loadout starts as a copy of the one you are using.
 
-### Updating PadLink
+### Updating ZORIN
 
 Download the new version ([Download](#-download)) and install it over the old one. Your loadouts,
 layouts and settings stay. You only need to pair again if the guide or the release notes say so.
 
-## 💻 PC games and ports: PadLink Bridge
+> **Coming from PadLink?** ZORIN is the new name of PadLink (and ZorinBridge of PadLink Bridge). Install over
+> the old app: everything stays and keeps working, the phone renames itself to **ZORIN**. Windows and PCSX2 keep
+> showing the old name "PadLink" until you pair once more (optional: **Bluetooth & devices → PadLink → Remove
+> device**, then pair **ZORIN**). ZorinBridge takes over PadLink Bridge's settings by itself.
+
+## 💻 PC games and ports: ZorinBridge
 
 Emulators accept any controller, but many **PC games and ports only accept Xbox controllers**
-(for example the **God of War 3 PC port**, most Steam games). They ignore PadLink, even when it works
-in `joy.cpl`. **PadLink Bridge** is a small free Windows app that fixes this: while it is open, your
-PadLink becomes an **Xbox 360 controller** for games.
+(for example the **God of War 3 PC port**, most Steam games). They ignore ZORIN, even when it works
+in `joy.cpl`. **ZorinBridge** is a small free Windows app that fixes this: while it is open, your
+ZORIN becomes an **Xbox 360 controller** for games.
 
 ```
-PadLink (phone) ──Bluetooth──► PadLink Bridge (PC) ──► Xbox 360 controller ──► any PC game
+ZORIN (phone) ──Bluetooth──► ZorinBridge (PC) ──► Xbox 360 controller ──► any PC game
 ```
 
 **It works like a switch:**
 
-| PadLink Bridge is… | Your phone is… | Use it for |
+| ZorinBridge is… | Your phone is… | Use it for |
 |---|---|---|
 | **open** (green **XBOX MODE ON**) | an **Xbox controller** | PC games and ports |
 | **closed** | a **normal controller**, exactly as before | PCSX2 and other emulators |
@@ -196,8 +201,8 @@ PadLink (phone) ──Bluetooth──► PadLink Bridge (PC) ──► Xbox 360 
 **First time only (5 minutes):**
 
 1. Do Steps 1-3 above first (phone app installed, paired, visible in `joy.cpl`).
-2. On the PC download **PadLinkBridge.exe** ([Download](#-download), 52 MB). Put it somewhere it can
-   stay, for example `Documents\PadLink`. Tip: right-click it → **Send to → Desktop (create shortcut)**.
+2. On the PC download **ZorinBridge.exe** ([Download](#-download), 52 MB). Put it somewhere it can
+   stay, for example `Documents\ZORIN`. Tip: right-click it → **Send to → Desktop (create shortcut)**.
 3. Double-click it. Windows may show **"Windows protected your PC"** (the app is new and not signed):
    click **More info → Run anyway**.
 4. It says **DRIVER NEEDED**: click **Install driver** and allow the Windows prompt. This installs
@@ -206,26 +211,26 @@ PadLink (phone) ──Bluetooth──► PadLink Bridge (PC) ──► Xbox 360 
 
 **Every time you play a PC game:**
 
-1. Open **PadLink Bridge** on the PC.
-2. On the phone: PadLink → **Connect** → **Open Controller**.
+1. Open **ZorinBridge** on the PC.
+2. On the phone: ZORIN → **Connect** → **Open Controller**.
 3. The window shows a green **XBOX MODE ON**. Start your game. The buttons are already right:
 
-| PadLink | Xbox | PadLink | Xbox |
+| ZORIN | Xbox | ZORIN | Xbox |
 |---|---|---|---|
 | ✕ | A | L1 / R1 | LB / RB |
 | ○ | B | L2 / R2 | LT / RT |
 | □ | X | Select / Start | Back / Start |
 | △ | Y | L3 / R3, D-pad, sticks | L3 / R3, D-pad, sticks |
 
-4. **Done playing:** close the PadLink Bridge window. Xbox mode stops and your phone is a normal
+4. **Done playing:** close the ZorinBridge window. Xbox mode stops and your phone is a normal
    controller again. (Or click **Stop Xbox mode** to switch it off without closing.)
 
-**Playing PCSX2?** Keep PadLink Bridge **closed**. Your PCSX2 buttons work as always.
+**Playing PCSX2?** Keep ZorinBridge **closed**. Your PCSX2 buttons work as always.
 
-How do I know which mode I am in? Look at the PadLink Bridge window: **green XBOX MODE ON** = Xbox
+How do I know which mode I am in? Look at the ZorinBridge window: **green XBOX MODE ON** = Xbox
 controller. Window closed (not in the taskbar) = normal controller.
 
-PadLink Bridge does not start with Windows and does not run in the background: when its window is
+ZorinBridge does not start with Windows and does not run in the background: when its window is
 closed, it is completely off. To remove it, delete the exe (the driver can stay; it does nothing on
 its own, or remove **ViGEmBus** in Windows Settings → Apps).
 
@@ -233,16 +238,16 @@ its own, or remove **ViGEmBus** in Windows Settings → Apps).
 
 Two friends, two Android phones, one PC: for example **Mortal Kombat**, player 1 against player 2.
 Each phone is one controller. Works in **PS2 emulators** (normal controls) and in **PC games** (Xbox
-controls with PadLink Bridge). Up to 4 phones.
+controls with ZorinBridge). Up to 4 phones.
 
 **First time only:**
 
-1. Install **PadLink** on both phones ([Download](#-download)).
+1. Install **ZORIN** on both phones ([Download](#-download)).
 2. **Phone 1:** leave it on **P1** (start screen → **Player**). Nothing changes for a phone you already
-   use: it stays "PadLink" on the PC.
-3. **Phone 2:** on the start screen tap **P2**. The phone is now called **"PadLink P2"**.
-4. Pair **both** phones with the PC (Step 2 above, once for each phone). The PC lists **PadLink** and
-   **PadLink P2**.
+   use: it stays "ZORIN" on the PC.
+3. **Phone 2:** on the start screen tap **P2**. The phone is now called **"ZORIN P2"**.
+4. Pair **both** phones with the PC (Step 2 above, once for each phone). The PC lists **ZORIN** and
+   **ZORIN P2**.
 
 > Changed a phone to P2 **after** it was paired? On the PC remove it (Bluetooth & devices → the phone →
 > Remove device) and pair it again, so Windows learns its new name.
@@ -250,17 +255,17 @@ controls with PadLink Bridge). Up to 4 phones.
 **Every time:** on each phone: **Connect** → **Open Controller**. The ☰ button on top of the controller
 shows **P1** (blue) or **P2** (red), so nobody grabs the wrong phone.
 
-**PS2 games in PCSX2 (normal controls, PadLink Bridge closed):**
+**PS2 games in PCSX2 (normal controls, ZorinBridge closed):**
 
 1. PCSX2 → **Settings → Controllers**.
-2. **Controller Port 1** → bind the buttons with **phone 1** in your hand (or pick "PadLink Gamepad").
+2. **Controller Port 1** → bind the buttons with **phone 1** in your hand (or pick "ZORIN Gamepad").
 3. **Controller Port 2** → set it to **DualShock 2** and bind it with **phone 2** in your hand
-   ("PadLink Gamepad P2").
+   ("ZORIN Gamepad P2").
 4. Start the game (e.g. Mortal Kombat) and choose 2 players / versus.
 
 **PC games and ports (Xbox controls):**
 
-1. Open **PadLink Bridge** on the PC.
+1. Open **ZorinBridge** on the PC.
 2. Connect both phones. The window shows **XBOX MODE ON · 2 PLAYERS** and one line per player:
    `P1 ● Xbox 1 …` and `P2 ● Xbox 2 …`.
 3. Start the game. Player 1's phone is Xbox controller 1, player 2's phone is Xbox controller 2.
@@ -274,13 +279,13 @@ many PS2 games do; some PC ports are single-player only, and no controller can c
 Some emulators (for example 3DS emulators) have a box for each stick direction: **Left, Right, Up, Down**
 and **Up Left, Up Right, Down Left, Down Right**, for the Circle Pad and the C-Stick.
 
-**Easiest (recommended):** don't fill the boxes one by one. Click **Set Analog Stick** and move PadLink's
+**Easiest (recommended):** don't fill the boxes one by one. Click **Set Analog Stick** and move ZORIN's
 left stick (Circle Pad), then again with the right stick (C-Stick). The whole stick is bound and every
 direction, diagonals included, just works.
 
 **Want each of the 8 directions on its own input?** Normally a stick diagonal is two axes at once, and each
 emulator box stores only one input, so dragging up-left into an "Up Left" box gives "Axis 1-" (the same as Up
-Right). PadLink's **Mapping mode** fixes that: while it is on, dragging a joystick in any of the 8 directions
+Right). ZORIN's **Mapping mode** fixes that: while it is on, dragging a joystick in any of the 8 directions
 sends exactly **one** code, and every code is different:
 
 | Drag the joystick | Left joystick (Circle Pad) | Right joystick (C-Stick) |
@@ -297,7 +302,7 @@ sends exactly **one** code, and every code is different:
 **First time only:**
 1. In the controller: **☰ → Settings → Diagonal buttons for emulators → ON** (one setting for all layouts).
 2. **Pair again once:** Windows learns a controller's buttons when pairing. On the PC: **Bluetooth & devices
-   → PadLink → Remove device**, then pair again (Step 2) and **Connect**. Your existing emulator mappings
+   → ZORIN → Remove device**, then pair again (Step 2) and **Connect**. Your existing emulator mappings
    stay: buttons 1-12 and the axes keep their numbers.
 
 **Every time you map controls:**
@@ -318,43 +323,43 @@ light touch; the emulator's **Modifier Scale** does slow walking). For a smooth 
 Analog Stick** instead.
 
 The diagonal buttons also work as **stick direction buttons** (☰ → Edit → + Stick ↗ → **Own button**).
-PadLink Bridge 1.3.0 and newer turns a diagonal button into a real stick diagonal for Xbox games. To go back:
+ZorinBridge 1.3.0 and newer turns a diagonal button into a real stick diagonal for Xbox games. To go back:
 set **Diagonal buttons for emulators** OFF and pair again once.
 
 ## 🛠️ Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| **PadLink is not in the laptop's Bluetooth list** | On the phone tap **Pair a laptop again / a new laptop** (under Connect), then search again on the laptop within 2 minutes. |
-| **Pairs, but never says Connected** | Laptop: **Bluetooth & devices → PadLink → Remove device**. Phone: Bluetooth settings → forget the laptop. Then do Step 2 again. |
+| **ZORIN is not in the laptop's Bluetooth list** | On the phone tap **Pair a laptop again / a new laptop** (under Connect), then search again on the laptop within 2 minutes. |
+| **Pairs, but never says Connected** | Laptop: **Bluetooth & devices → ZORIN → Remove device**. Phone: Bluetooth settings → forget the laptop. Then do Step 2 again. |
 | **Connected, but the game doesn't react** | Check `joy.cpl` (Step 3). If it works there, bind the buttons in the emulator (Step 4). |
-| **Works in `joy.cpl`, not in a PC game or port** (e.g. God of War 3 PC port) | That game only accepts Xbox controllers. Install **PadLink Bridge** on the PC ([guide](#-pc-games-and-ports-padlink-bridge)). |
+| **Works in `joy.cpl`, not in a PC game or port** (e.g. God of War 3 PC port) | That game only accepts Xbox controllers. Install **ZorinBridge** on the PC ([guide](#-pc-games-and-ports-zorinbridge)). |
 | **Bridge: "Windows protected your PC"** | Click **More info → Run anyway**. The app is new and has no paid signing certificate. |
-| **Bridge stays "WAITING FOR PADLINK"** | On the phone: **Connect**, then **Open Controller**. Check that PadLink shows in `joy.cpl`. If the Bridge window shows **Show PadLink**, click it (an older version hid PadLink). |
+| **Bridge stays "WAITING FOR ZORIN"** | On the phone: **Connect**, then **Open Controller**. Check that ZORIN shows in `joy.cpl`. If the Bridge window shows **Show ZORIN**, click it (an older version hid ZORIN). |
 | **Bridge: "Could not download" when clicking Install driver** | A short GitHub/internet problem. Click **Install driver** again after a minute (version **1.0.1** or newer also retries by itself). Or click **Yes** in the message: it opens the official download page; download the `.exe` there and run it. |
-| **Bridge: "Unhandled exception … 504 (Gateway Time-out)"** | You have version 1.0.0. Download the newest PadLink Bridge ([Download](#-download)), which fixes this. |
+| **Bridge: "Unhandled exception … 504 (Gateway Time-out)"** | You have version 1.0.0. Download the newest ZorinBridge ([Download](#-download)), which fixes this. |
 | **Bridge: Test failed** | Restart the PC once after installing the driver, then click **Test** again. |
-| **Bridge: game reacts twice to one press / sees two controllers** | The game reads both PadLink and the Xbox controller. In the game's settings pick the **Xbox** controller, or turn off its "generic / DirectInput controller" support. |
-| **PCSX2 does not react after using the Bridge** | Close PadLink Bridge. If its window showed **Show PadLink**, open it once, click **Show PadLink**, then close it. |
-| **Bridge: game still sees nothing** | Start PadLink Bridge and connect PadLink **before** starting the game. Some games only look for controllers at start. |
-| **Two players: both phones show as "PadLink" on the PC** | The second phone must be **P2** (start screen → Player → P2). If it was paired before you changed it, remove it on the PC and pair it again. |
+| **Bridge: game reacts twice to one press / sees two controllers** | The game reads both ZORIN and the Xbox controller. In the game's settings pick the **Xbox** controller, or turn off its "generic / DirectInput controller" support. |
+| **PCSX2 does not react after using the Bridge** | Close ZorinBridge. If its window showed **Show ZORIN**, open it once, click **Show ZORIN**, then close it. |
+| **Bridge: game still sees nothing** | Start ZorinBridge and connect ZORIN **before** starting the game. Some games only look for controllers at start. |
+| **Two players: both phones show as "ZORIN" on the PC** | The second phone must be **P2** (start screen → Player → P2). If it was paired before you changed it, remove it on the PC and pair it again. |
 | **Two players: P1 and P2 swapped in a PC game** | Connect phone 1 first, then phone 2 (Windows numbers Xbox controllers in the order they appear). Or pick the controllers in the game's settings. |
 | **Two players: the P buttons are greyed out** | You can only change the player while not connected. Close the controller, disconnect, then pick P1/P2. |
 | **Mapping: Right shows "Axis 0-" / Down shows "Axis 1-" (all minus)** | Update to **3.10.1**: Azahar takes the first value it sees as the stick's rest position, and 3.10.0 jumped straight to full. Click those boxes again and drag. |
 | **Emulator diagonal boxes show the same "Axis 1-" twice** | Turn on **☰ → Mapping** while you fill the boxes (needs Diagonal buttons ON and pairing again once): [Mapping every stick direction](#-mapping-every-stick-direction-3ds-and-other-emulators). Or use **Set Analog Stick**. |
 | **"Mapping mode needs Diagonal buttons…"** | ☰ → Settings → **Diagonal buttons for emulators → ON**, pair again once, then ☰ → Mapping. |
 | **The character only walks in 8 directions / can't walk slowly** | Mapping mode is still on (orange bar): ☰ → **Map ON** to switch it off. Or the emulator's 8 boxes were filled one by one: use **Set Analog Stick** for a smooth stick. |
-| **After turning Diagonal buttons ON (or OFF) the controller does nothing** | Pair again once: on the PC remove PadLink in Bluetooth & devices, pair, then Connect. |
+| **After turning Diagonal buttons ON (or OFF) the controller does nothing** | Pair again once: on the PC remove ZORIN in Bluetooth & devices, pair, then Connect. |
 | **Two players: second phone does nothing in PCSX2** | Set **Controller Port 2** to DualShock 2 and bind its buttons with the second phone in your hand. |
 | **Character keeps moving after I let go of the stick** | Update to **3.2.0** or newer (fixed: the app now sends stick movement at a rate the Bluetooth link can carry, and "stop" always goes first). If it still happens, move the phone closer to the laptop and turn off other Bluetooth devices you aren't using. |
 | **Buttons feel slow / laggy** | Update to **3.2.0** or newer (touches go straight to Bluetooth, buttons never wait behind stick movement). USB 3 ports and hubs right next to a Bluetooth dongle can disturb it: use a USB 2 port or a short extension cable for the dongle. |
 | **Settings: buttons don't react, can't scroll** | Update to **3.2.0** or newer (fixed). |
-| **Stopped working after switching apps** | Go back to PadLink: once you have tapped Connect, it reconnects by itself within a few seconds. Keep it open while playing. |
+| **Stopped working after switching apps** | Go back to ZORIN: once you have tapped Connect, it reconnects by itself within a few seconds. Keep it open while playing. |
 | **It always connects to the same laptop / I can't see my other laptop** | Update to **3.6.1** or newer: **Connect** now tries the laptop used last, then every other paired laptop, until one answers (8 seconds each). Just switch on Bluetooth on the laptop you want and tap Connect. To pick one yourself: **Choose another laptop / pair a new one** → **Connect** next to it. A laptop that isn't in the list: **Search for laptops** (on the laptop keep Settings → Bluetooth & devices → Add device open), then **Pair & connect**. |
-| **PC says "PadLink Connected", but the app says it cannot connect** | The laptop was paired as a plain **phone**, not as a game controller (happened with "Pair & connect" in 3.5.0-3.6.1). Update to **3.6.2**. Then on the laptop: Bluetooth & devices → **PadLink** → **Remove device**, open **Add device**. On the phone: Choose a laptop → **Connect** next to it → **Pair again** (or forget the laptop in the phone's Bluetooth settings and use **Pair & connect**). In `joy.cpl` it must show as a game controller. |
-| **"Cannot connect to RUPESH" / a laptop I used before never connects** | The pairing is broken on one side (usually the laptop removed PadLink, but the phone still remembers the laptop). In **Choose a laptop** tap **Connect** next to it: after 8 seconds the app shows **"… did not answer"**. On the laptop remove **PadLink** in Bluetooth & devices (if listed) and open **Add device**, then tap **Pair again** on the phone and confirm the code on both screens. If the phone says to do it in Bluetooth settings: tap ⚙ next to the laptop → Unpair, come back, **Search for laptops** → **Pair & connect**. |
+| **PC says "ZORIN Connected", but the app says it cannot connect** | The laptop was paired as a plain **phone**, not as a game controller (happened with "Pair & connect" in 3.5.0-3.6.1). Update to **3.6.2**. Then on the laptop: Bluetooth & devices → **ZORIN** → **Remove device**, open **Add device**. On the phone: Choose a laptop → **Connect** next to it → **Pair again** (or forget the laptop in the phone's Bluetooth settings and use **Pair & connect**). In `joy.cpl` it must show as a game controller. |
+| **"Cannot connect to RUPESH" / a laptop I used before never connects** | The pairing is broken on one side (usually the laptop removed ZORIN, but the phone still remembers the laptop). In **Choose a laptop** tap **Connect** next to it: after 8 seconds the app shows **"… did not answer"**. On the laptop remove **ZORIN** in Bluetooth & devices (if listed) and open **Add device**, then tap **Pair again** on the phone and confirm the code on both screens. If the phone says to do it in Bluetooth settings: tap ⚙ next to the laptop → Unpair, come back, **Search for laptops** → **Pair & connect**. |
 | **Search finds nothing** | Allow **Nearby devices** when asked. On Android 9-11 also turn on **Location** (Android needs it for Bluetooth search). Keep the laptop's **Add device** window open while searching. |
-| **Connect says "Waiting for the laptop…" for a long time** | Turn Bluetooth on on the laptop. If the laptop was never paired, add **PadLink** on the laptop (Step 2). After 20 seconds the button comes back so you can try again. |
+| **Connect says "Waiting for the laptop…" for a long time** | Turn Bluetooth on on the laptop. If the laptop was never paired, add **ZORIN** on the laptop (Step 2). After 20 seconds the button comes back so you can try again. |
 | **Gyro: small aim does nothing** | **Settings → Game dead-zone fix**: raise it a little. Camera creeps on its own? Lower it. |
 | **Gyro: up/down is the wrong way** | **Settings → Invert up/down**. |
 | **Phone gets warm / battery drains** | Keep **Battery saver** ON (Settings), lower the phone's brightness, use **Outline** buttons. |
@@ -389,11 +394,11 @@ set **Diagonal buttons for emulators** OFF and pair again once.
 
 ---
 
-**Version 3.11.0** (phone) and **PadLink Bridge 1.3.0** (PC). Phone: 427 automated tests (426 passed,
+**Version 3.11.0** (phone) and **ZorinBridge 1.3.0** (PC). Phone: 427 automated tests (426 passed,
 1 skipped). PC: 83 automated tests (all passed).
 - Confirmed on real hardware by the developer (POCO F6 + Windows 11): registration, pairing,
   Windows game controller test (`joy.cpl`), PCSX2 with manual binding.
-- PadLink Bridge on the developer's PC with the real driver and the phone: Xbox mode on/off, and two Xbox
+- ZorinBridge on the developer's PC with the real driver and the phone: Xbox mode on/off, and two Xbox
   controllers working side by side (player 1 and player 2 each with only their own button).
 - Not yet confirmed on hardware: two real phones at once, gyro aiming, button styles, combo buttons,
   loadouts, the battery saver, and real PC games.
@@ -401,13 +406,13 @@ set **Diagonal buttons for emulators** OFF and pair again once.
 
 ## 🎮 Works with emulators
 
-Windows sees PadLink as a standard (DirectInput / HID) game controller with 12 buttons, a D-pad and
+Windows sees ZORIN as a standard (DirectInput / HID) game controller with 12 buttons, a D-pad and
 two analog sticks. Bind it once in the emulator's controller settings:
 
 - **PCSX2** (PS2): Settings → Controllers → bind each button ([PCSX2_CONFIGURATION.md](PCSX2_CONFIGURATION.md)).
 - **RetroArch, PPSSPP, DuckStation, Dolphin** and other emulators with generic controller support:
-  pick "PadLink" in their controller settings and bind the buttons.
-- Check it first in Windows: press Win+R → `joy.cpl` → PadLink → Properties, and press buttons.
+  pick "ZORIN" in their controller settings and bind the buttons.
+- Check it first in Windows: press Win+R → `joy.cpl` → ZORIN → Properties, and press buttons.
 - Games that only accept Xbox (XInput) controllers don't see a generic controller. Add the game to
   **Steam** and turn on Steam Input for generic controllers, or use a tool such as x360ce.
 
@@ -447,6 +452,25 @@ In the controller tap **Edit → + Combo**, then choose what the combo presses:
   combo releases it briefly first, so the game sees a new press.
 - Each step can hold any of the 12 buttons plus one D-pad direction. Drag the combo button anywhere,
   resize it with the blue corner, and delete it with the red ✕. Press **Save**.
+
+## ✨ Turbo, toggle, rumble, Wi-Fi and more (3.12)
+
+Everything here is **off until you turn it on**, so the controller works exactly as before.
+
+| Feature | Where | What it does |
+|---|---|---|
+| **Turbo / Toggle** | Edit → tap a button → **Press: Turbo / Toggle** | Turbo repeats the button while you hold it (speed: ☰ → Settings → Turbo speed, 4–30 per second). Toggle: one tap holds it down, the next tap lets go (e.g. "hold to run"). A small orange dot marks these buttons. |
+| **Ghost mode** | ☰ → Settings → Ghost mode | The buttons fade out while you play and light up when you touch the screen. |
+| **Button feel** | ☰ → Settings → Button feel | Off / phone default / Light / Medium / Strong vibration on each press, and an optional click sound. |
+| **Analog L2/R2 + vibration** | ☰ → Settings (all layouts) | Adds two analog triggers (L2 = Slider, R2 = Dial; your other mappings stay) and lets ZorinBridge send **game rumble** to the phone. Then turn on **Analog trigger feel**: touch L2/R2 near the top for a light press, lower down for a full press. **Pair again once** after switching (like Diagonal buttons). |
+| **Tilt steering** | ☰ → **Tilt**, or Settings | Turn the phone like a steering wheel: the left stick steers (racing games). Touching the left stick still wins. **Set centre**, full-lock angle, straight zone, invert. |
+| **Stats** | ☰ → **Stats** | A small readout: reports per second, in-app delay, Wi-Fi ping, phone battery. |
+| **PC link over Wi-Fi** | ☰ → Settings → PC link over Wi-Fi | Connects to **ZorinBridge 1.4** on the same Wi-Fi: rumble, ping and **mouse & keyboard** (☰ → **Mouse/Keys**: touchpad, keys, typing). Choose **Controller goes over: Wi-Fi** to play without Bluetooth (the Bridge shows the phone as an Xbox controller). |
+| **PC key buttons** | Edit → + Button → **PC key** | A button that presses a PC key (Esc, Tab, Q, E, R, F, M, 1–4…) through the Wi-Fi link. |
+
+**Wi-Fi safety:** the first time a phone connects, ZorinBridge asks **Allow / Block**. Nothing a phone sends
+(controller, mouse, keys) is used until you click **Allow**. Windows also asks once whether ZorinBridge may
+use the network: allow it on **private networks**. The link uses UDP port 47820 on your local network only.
 
 ## 🔋 Battery and heat
 
@@ -526,9 +550,9 @@ Source layout: `bluetooth/` (HID layer), `controller/` (input manager, stick mat
 - L2/R2 are digital (no pressure). Sticks are 8-bit with a circular range (diagonal ≈ ±90 per axis).
 - No vibration (the HID report has no output/rumble report).
 - On its own, Windows sees a generic (DirectInput) controller, not an Xbox (XInput) one. With
-  **PadLink Bridge** running, games see an Xbox 360 controller. No vibration in either case.
+  **ZorinBridge** running, games see an Xbox 360 controller. No vibration in either case.
 - Only one app on the phone can be a HID device at a time.
-- Two players need two phones (one PadLink per phone), up to 4 on one PC. A phone switched to another
+- Two players need two phones (one ZORIN per phone), up to 4 on one PC. A phone switched to another
   player after pairing must be paired again so Windows shows its new name.
 
 ## 📥 Download
@@ -537,7 +561,7 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download PadLink for Android (v3.11.1, 2.7 MB)](https://raw.githubusercontent.com/102rupeshsharma/PS2_Emulator/main/download/PadLink.apk)**
+### **[⬇️ Download ZORIN for Android (v3.11.1, 2.7 MB)](https://raw.githubusercontent.com/102rupeshsharma/PS2_Emulator/main/download/ZORIN.apk)**
 
 Tap the link **on your Android phone**, open the downloaded file and tap **Install**. It installs over an
 older version, and your loadouts are kept.
@@ -546,9 +570,9 @@ SHA-256: `88e56933f30b5bacb82a66221a6504303f5665f5314fae54b55332055d3e9518`
 
 ### 💻 2. PC app: only for PC games and ports
 
-### **[⬇️ Download PadLink Bridge for Windows (v1.3.0, 52 MB)](https://raw.githubusercontent.com/102rupeshsharma/PS2_Emulator/main/download/PadLinkBridge.exe)**
+### **[⬇️ Download ZorinBridge for Windows (v1.3.0, 52 MB)](https://raw.githubusercontent.com/102rupeshsharma/PS2_Emulator/main/download/ZorinBridge.exe)**
 
 Click the link **on your Windows 10/11 PC** (64-bit). Not needed for PCSX2 or other emulators. Setup:
-[PC games and ports: PadLink Bridge](#-pc-games-and-ports-padlink-bridge).
+[PC games and ports: ZorinBridge](#-pc-games-and-ports-zorinbridge).
 
 SHA-256: `ab6b8928403f3a5a9601699930bdf720d7f4754750c647066e18c2ce4edff53f`

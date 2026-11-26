@@ -121,7 +121,7 @@ class ConnectAnyLaptopViewModelTest {
 
     @Test fun aChosenLaptopThatNeverAnswersOffersPairAgain() = runTest(dispatcher) {
         usedOfficeLast()
-        vm.chooseLaptop(rupesh); runCurrent() // RUPESH removed PadLink: it never accepts the phone
+        vm.chooseLaptop(rupesh); runCurrent() // RUPESH removed ZORIN: it never accepts the phone
         assertEquals(listOf(rupesh.address), hid.connects)
         advanceTimeBy(MainViewModel.ATTEMPT_MS + 1); runCurrent()
         assertEquals("only the chosen laptop is tried", listOf(rupesh.address), hid.connects)

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ZorinBridge.Core/ZorinBridge.Core.csproj" />
+    <Project Path="src/ZorinBridge/ZorinBridge.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ZorinBridge.Tests/ZorinBridge.Tests.csproj" />
+  </Folder>
+</Solution>

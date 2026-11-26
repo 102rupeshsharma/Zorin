@@ -24,9 +24,9 @@ object HidDescriptor {
     const val BUTTON_COUNT: Int = 12
     const val HAT_NULL: Int = 8
 
-    const val SDP_NAME = "PadLink Gamepad"
-    const val SDP_DESCRIPTION = "PadLink: phone as a Bluetooth controller"
-    const val SDP_PROVIDER = "PadLink"
+    const val SDP_NAME = "ZORIN Gamepad"
+    const val SDP_DESCRIPTION = "ZORIN: phone as a Bluetooth controller"
+    const val SDP_PROVIDER = "ZORIN"
 
     /** Each line is one HID item: prefix byte (tag/type/size) followed by its data bytes. */
     val REPORT_DESCRIPTOR: ByteArray = bytes(
@@ -103,6 +103,59 @@ object HidDescriptor {
 
     fun descriptor(extended: Boolean): ByteArray = if (extended) REPORT_DESCRIPTOR_EXTENDED else REPORT_DESCRIPTOR
     fun reportLength(extended: Boolean): Int = if (extended) REPORT_LENGTH_EXTENDED else REPORT_LENGTH
+
+    // ------------------------------------------------------------------ 3.12.0: analog triggers + rumble (opt-in)
+
+    /** Two analog trigger bytes (L2, R2: 0..255) appended after everything else in the input report. */
+    const val TRIGGER_BYTES: Int = 2
+    /** Output report ZorinBridge writes for game rumble: [strong motor, weak motor], 0..255 each. */
+    const val RUMBLE_REPORT_ID: Int = 2
+    const val RUMBLE_REPORT_LENGTH: Int = 2
+
+    /**
+     * Appended (inside the application collection) when "Analog L2/R2 + vibration" is on:
+     *  - L2 = Slider, R2 = Dial, unsigned 0..255. Both come AFTER Rz in every Windows API (DirectInput puts them in
+     *    its slider slots, SDL/Raw Input sort them after Rz), so X/Y/Z/Rz keep their axis numbers and existing
+     *    emulator mappings stay. The digital L2/R2 buttons are still sent.
+     *  - Output report 2 (vendor page, 2 bytes): rumble from ZorinBridge. Games never see it.
+     */
+    private val ADVANCED_TAIL: ByteArray = bytes(
+        0x05, 0x01,             //   Usage Page (Generic Desktop)
+        0x09, 0x36,             //   Usage (Slider)  = L2
+        0x09, 0x37,             //   Usage (Dial)    = R2
+        0x15, 0x00,             //   Logical Minimum (0)
+        0x26, 0xFF, 0x00,       //   Logical Maximum (255)
+        0x75, 0x08,             //   Report Size (8 bits)
+        0x95, TRIGGER_BYTES,    //   Report Count (2)
+        0x81, 0x02,             //   Input (Data, Variable, Absolute)
+
+        0x85, RUMBLE_REPORT_ID, //   Report ID (2)
+        0x06, 0x00, 0xFF,       //   Usage Page (Vendor Defined 0xFF00)
+        0x09, 0x01,             //   Usage (1)
+        0x15, 0x00,             //   Logical Minimum (0)
+        0x26, 0xFF, 0x00,       //   Logical Maximum (255)
+        0x75, 0x08,             //   Report Size (8 bits)
+        0x95, RUMBLE_REPORT_LENGTH, // Report Count (2)
+        0x91, 0x02,             //   Output (Data, Variable, Absolute)
+        0xC0,                   // End Collection
+    )
+
+    /**
+     * The descriptor for the chosen options. [advanced] = analog triggers + rumble (3.12.0). Without [advanced] it
+     * is byte for byte the descriptor of earlier versions.
+     */
+    fun descriptor(extended: Boolean, advanced: Boolean): ByteArray {
+        if (!advanced) return descriptor(extended)
+        val head = descriptor(extended)
+        return head.copyOfRange(0, head.size - 1) + ADVANCED_TAIL
+    }
+
+    /**
+     * Input report length (without the report ID). Each combination has its own length, so a reader can tell the
+     * layout from the length alone: 6 = standard, 7 = + diagonals, 8 = + triggers, 9 = + diagonals + triggers.
+     */
+    fun reportLength(extended: Boolean, advanced: Boolean): Int =
+        REPORT_LENGTH + (if (extended) 1 else 0) + (if (advanced) TRIGGER_BYTES else 0)
 
     private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
 }

@@ -5,11 +5,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>PadLinkBridge</AssemblyName>
-    <RootNamespace>PadLinkBridge</RootNamespace>
-    <Version>1.3.0</Version>
-    <Product>PadLink Bridge</Product>
-    <Description>Turns the PadLink phone controller into an Xbox controller on Windows.</Description>
+    <AssemblyName>ZorinBridge</AssemblyName>
+    <RootNamespace>ZorinBridge</RootNamespace>
+    <Version>1.4.0</Version>
+    <Product>ZorinBridge</Product>
+    <Description>Turns the ZORIN phone controller into an Xbox controller on Windows.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- one self-contained .exe: nothing else to install except the two drivers -->
@@ -25,6 +25,6 @@
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\PadLinkBridge.Core\PadLinkBridge.Core.csproj" />
+    <ProjectReference Include="..\ZorinBridge.Core\ZorinBridge.Core.csproj" />
   </ItemGroup>
 </Project>

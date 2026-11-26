@@ -128,9 +128,11 @@ class ProfileManagerTest {
     @Test fun profilesNeverContainButtonMappings() {
         // Regression guard: a profile has no field that could remap HID buttons. extraButtons (1.7.0)
         // only ADDS touch buttons that send one of the existing 12 buttons; built-ins never change.
+        // extras (3.12.0) only changes WHEN a button is pressed (turbo / toggle) and feel/tilt: each control still
+        // sends its own fixed HID button.
         val fields = ControllerProfile::class.java.declaredFields
             .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }
-        assertEquals(setOf("id", "name", "builtIn", "appearance", "left", "right", "placements", "extraButtons", "gyroAim"), fields.toSet())
+        assertEquals(setOf("id", "name", "builtIn", "appearance", "left", "right", "placements", "extraButtons", "gyroAim", "extras"), fields.toSet())
     }
 
     @Test fun storeActiveFallsBackSafely() {

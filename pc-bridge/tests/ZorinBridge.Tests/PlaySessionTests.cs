@@ -1,7 +1,7 @@
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 using Xunit;
 
-namespace PadLinkBridge.Tests;
+namespace ZorinBridge.Tests;
 
 /// <summary>Stands in for the ViGEmBus virtual Xbox controller and records what a game would see.</summary>
 public sealed class RecordingPad : IVirtualPad
@@ -22,20 +22,20 @@ public sealed class RecordingPad : IVirtualPad
 public class PlaySessionTests
 {
     private static byte[] R(int buttons = 0, int hat = 8, int lx = 0, int ly = 0, int rx = 0, int ry = 0) =>
-        new PadLinkReport(buttons, hat, (sbyte)lx, (sbyte)ly, (sbyte)rx, (sbyte)ry).ToBytes();
-    private static int B(PadLinkButton b) => 1 << ((int)b - 1);
+        new ZorinReport(buttons, hat, (sbyte)lx, (sbyte)ly, (sbyte)rx, (sbyte)ry).ToBytes();
+    private static int B(ZorinButton b) => 1 << ((int)b - 1);
 
     [Fact]
     public void GodOfWarSession()
     {
         var pad = new RecordingPad();
         var e = new BridgeEngine(pad);
-        Assert.Equal(BridgeStatus.WaitingForPadLink, e.Status);
+        Assert.Equal(BridgeStatus.WaitingForZorin, e.Status);
 
-        e.OnReport(R(B(PadLinkButton.Cross)));
-        Assert.Empty(pad.Seen); // nothing before PadLink is found
+        e.OnReport(R(B(ZorinButton.Cross)));
+        Assert.Empty(pad.Seen); // nothing before ZORIN is found
 
-        e.OnPadLinkFound("PadLink");
+        e.OnZorinFound("ZORIN");
         Assert.True(pad.Plugged);
         Assert.Equal(XboxState.Neutral, pad.Last); // plugged in centred
         Assert.Equal(BridgeStatus.Active, e.Status);
@@ -45,15 +45,15 @@ public class PlaySessionTests
         Assert.Equal(32767, pad.Last.LeftY);
         Assert.True(pad.Last.RightX > 23000);
         // jump (Cross) while walking → A plus the stick in the same state
-        e.OnReport(R(B(PadLinkButton.Cross), ly: -127, rx: 90));
+        e.OnReport(R(B(ZorinButton.Cross), ly: -127, rx: 90));
         Assert.True(pad.Last.Has(XboxButtons.A));
         Assert.Equal(32767, pad.Last.LeftY);
         // light attack (Square) + block (L1) together
-        e.OnReport(R(B(PadLinkButton.Square) | B(PadLinkButton.L1), ly: -127));
+        e.OnReport(R(B(ZorinButton.Square) | B(ZorinButton.L1), ly: -127));
         Assert.True(pad.Last.Has(XboxButtons.X | XboxButtons.LeftShoulder));
         Assert.False(pad.Last.Has(XboxButtons.A));
         // magic (R2 + Circle), D-pad down-left
-        e.OnReport(R(B(PadLinkButton.R2) | B(PadLinkButton.Circle), hat: 5));
+        e.OnReport(R(B(ZorinButton.R2) | B(ZorinButton.Circle), hat: 5));
         Assert.Equal(255, pad.Last.RightTrigger);
         Assert.True(pad.Last.Has(XboxButtons.B | XboxButtons.DpadDown | XboxButtons.DpadLeft));
         // let go of everything → the game sees a centred, released controller at once
@@ -61,21 +61,21 @@ public class PlaySessionTests
         Assert.Equal(XboxState.Neutral, pad.Last);
 
         // hold attack, then Bluetooth drops: everything is released BEFORE unplugging
-        e.OnReport(R(B(PadLinkButton.Triangle), lx: 127));
-        e.OnPadLinkLost();
+        e.OnReport(R(B(ZorinButton.Triangle), lx: 127));
+        e.OnZorinLost();
         Assert.Equal(XboxState.Neutral, pad.Last);
         Assert.False(pad.Plugged);
-        Assert.Equal(BridgeStatus.WaitingForPadLink, e.Status);
+        Assert.Equal(BridgeStatus.WaitingForZorin, e.Status);
         var seenBefore = pad.Seen.Count;
-        e.OnReport(R(B(PadLinkButton.Cross)));
+        e.OnReport(R(B(ZorinButton.Cross)));
         Assert.Equal(seenBefore, pad.Seen.Count); // ignored while disconnected
 
         // phone reconnects: a fresh, centred controller
-        e.OnPadLinkFound("PadLink");
+        e.OnZorinFound("ZORIN");
         Assert.True(pad.Plugged);
         Assert.Equal(2, pad.Connects);
         Assert.Equal(XboxState.Neutral, pad.Last);
-        e.OnReport(R(B(PadLinkButton.Start)));
+        e.OnReport(R(B(ZorinButton.Start)));
         Assert.True(pad.Last.Has(XboxButtons.Start));
     }
 
@@ -84,9 +84,9 @@ public class PlaySessionTests
     {
         var pad = new RecordingPad();
         var e = new BridgeEngine(pad);
-        e.OnPadLinkFound("PadLink");
+        e.OnZorinFound("ZORIN");
         // fast button mashing: press/release 50 times
-        for (var i = 0; i < 50; i++) { e.OnReport(R(B(PadLinkButton.Square))); e.OnReport(R()); }
+        for (var i = 0; i < 50; i++) { e.OnReport(R(B(ZorinButton.Square))); e.OnReport(R()); }
         var presses = pad.Seen.Skip(1).Select(s => s.Has(XboxButtons.X)).ToList();
         Assert.Equal(100, presses.Count);
         for (var i = 0; i < presses.Count; i++) Assert.Equal(i % 2 == 0, presses[i]); // no press lost or merged
@@ -98,10 +98,10 @@ public class PlaySessionTests
     {
         var pad = new RecordingPad();
         var e = new BridgeEngine(pad);
-        e.OnPadLinkFound("PadLink");
-        e.OnPadLinkFound("PadLink");
+        e.OnZorinFound("ZORIN");
+        e.OnZorinFound("ZORIN");
         Assert.Equal(1, pad.Connects);
-        e.OnPadLinkLost(); e.OnPadLinkLost();
+        e.OnZorinLost(); e.OnZorinLost();
         Assert.Equal(1, pad.Disconnects);
     }
 
@@ -110,8 +110,8 @@ public class PlaySessionTests
     {
         var pad = new RecordingPad();
         var e = new BridgeEngine(pad);
-        e.OnPadLinkFound("PadLink");
-        Parallel.For(0, 2000, i => e.OnReport(R(i % 2 == 0 ? B(PadLinkButton.Cross) : 0, lx: i % 127)));
+        e.OnZorinFound("ZORIN");
+        Parallel.For(0, 2000, i => e.OnReport(R(i % 2 == 0 ? B(ZorinButton.Cross) : 0, lx: i % 127)));
         e.OnReport(R());
         Assert.Equal(XboxState.Neutral, pad.Last);
         Assert.Equal(2001, e.ReportsForwarded);
@@ -122,7 +122,7 @@ public class PlaySessionTests
     {
         var pad = new RecordingPad();
         var e = new BridgeEngine(pad);
-        e.OnPadLinkFound("PadLink");
+        e.OnZorinFound("ZORIN");
         e.OnReport(new byte[] { 2, 0xFF, 0xFF, 1, 2, 3, 4 });
         e.OnReport(new byte[] { 1, 0xFF });
         Assert.Single(pad.Seen); // only the centred state from plugging in

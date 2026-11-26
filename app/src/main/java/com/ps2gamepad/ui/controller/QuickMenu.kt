@@ -120,6 +120,12 @@ internal fun BoxScope.QuickMenu(
     onSettings: () -> Unit,
     onGyro: () -> Unit,
     onClose: () -> Unit,
+    // 3.12.0: second row (only drawn when at least one of these is given)
+    statsOn: Boolean = false,
+    onStats: (() -> Unit)? = null,
+    tiltOn: Boolean = false,
+    onTilt: (() -> Unit)? = null,
+    onMouse: (() -> Unit)? = null,
 ) {
     // scrim: dims the controller, swallows touches, tap closes
     Box(
@@ -160,7 +166,39 @@ internal fun BoxScope.QuickMenu(
             if (gyroAvailable) MenuTile(if (gyroOn) "Gyro ON" else "Gyro OFF", "chip_gyro", on = gyroOn, onClick = onGyro) { gyroIcon(it) }
             MenuTile(if (mappingOn) "Map ON" else "Mapping", "chip_Mapping", on = mappingOn, onClick = onMapping) { mapIcon(it) }
         }
+        if (onStats != null || onTilt != null || onMouse != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                if (onStats != null) MenuTile(if (statsOn) "Stats ON" else "Stats", "chip_Stats", on = statsOn, onClick = onStats) { statsIcon(it) }
+                if (onMouse != null) MenuTile("Mouse/Keys", "chip_Mouse", onClick = onMouse) { mouseIcon(it) }
+                if (onTilt != null) MenuTile(if (tiltOn) "Tilt ON" else "Tilt OFF", "chip_Tilt", on = tiltOn, onClick = onTilt) { tiltIcon(it) }
+            }
+        }
     }
+}
+
+/** 3.12.0: bars (stats). */
+private fun DrawScope.statsIcon(color: Color) {
+    val w = size.width; val sw = w * 0.14f
+    listOf(0.2f to 0.62f, 0.5f to 0.3f, 0.8f to 0.48f).forEach { (x, top) ->
+        drawLine(color, Offset(w * x, w * 0.88f), Offset(w * x, w * top), sw, StrokeCap.Round)
+    }
+}
+
+/** 3.12.0: a mouse. */
+private fun DrawScope.mouseIcon(color: Color) {
+    val w = size.width
+    drawRoundRect(color, topLeft = Offset(w * 0.24f, w * 0.08f), size = androidx.compose.ui.geometry.Size(w * 0.52f, w * 0.84f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.26f), style = line(color))
+    drawLine(color, Offset(w * 0.5f, w * 0.12f), Offset(w * 0.5f, w * 0.38f), w * 0.09f, StrokeCap.Round)
+}
+
+/** 3.12.0: a steering wheel. */
+private fun DrawScope.tiltIcon(color: Color) {
+    val c = center; val r = size.minDimension * 0.42f
+    drawCircle(color, radius = r, center = c, style = line(color))
+    drawCircle(color, radius = r * 0.22f, center = c)
+    drawLine(color, Offset(c.x - r, c.y), Offset(c.x + r, c.y), size.minDimension * 0.09f, StrokeCap.Round)
+    drawLine(color, c, Offset(c.x, c.y + r), size.minDimension * 0.09f, StrokeCap.Round)
 }
 
 // ------------------------------------------------------------------ a button style, drawn as a preview tile

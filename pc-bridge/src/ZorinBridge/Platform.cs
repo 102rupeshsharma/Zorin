@@ -5,9 +5,9 @@ using Microsoft.Win32;
 using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 
-namespace PadLinkBridge;
+namespace ZorinBridge;
 
 /// <summary>The real virtual Xbox 360 controller (ViGEmBus driver).</summary>
 public sealed class ViGEmPad : IVirtualPad, IDisposable
@@ -21,11 +21,17 @@ public sealed class ViGEmPad : IVirtualPad, IDisposable
     /// <summary>The Xbox controller number Windows gave this controller (1-4).</summary>
     public int? XboxSlot { get { try { return _pad == null ? null : _pad.UserIndex + 1; } catch { return null; } } }
 
+    private Action<byte, byte>? _rumble;
+
+    /// <summary>3.12.0: game rumble (large, small motor) from the virtual controller goes here.</summary>
+    public void SetRumbleHandler(Action<byte, byte>? handler) => _rumble = handler;
+
     public void Connect()
     {
         if (_pad != null || Volatile.Read(ref _disposed) == 1) return;
         _pad = _client.CreateXbox360Controller();
         _pad.AutoSubmitReport = false;
+        _pad.FeedbackReceived += (_, e) => { try { _rumble?.Invoke(e.LargeMotor, e.SmallMotor); } catch { } };
         _pad.Connect();
     }
 
@@ -62,6 +68,72 @@ public sealed class ViGEmPad : IVirtualPad, IDisposable
         if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         Disconnect();
         _client.Dispose();
+    }
+}
+
+/// <summary>
+/// 3.12.0: mouse and keyboard from the phone (Wi-Fi link), through Windows' SendInput. Keys are sent as hardware
+/// scan codes, which games (DirectInput / Raw Input) read; text is typed as Unicode characters.
+/// </summary>
+public sealed class WindowsPcInput : IPcInput
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput { public int Dx, Dy; public uint MouseData, Flags, Time; public IntPtr ExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeybdInput { public ushort Vk, Scan; public uint Flags, Time; public IntPtr ExtraInfo; }
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion { [FieldOffset(0)] public MouseInput Mi; [FieldOffset(0)] public KeybdInput Ki; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Input { public uint Type; public InputUnion U; }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint count, Input[] inputs, int size);
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKey(uint code, uint mapType);
+
+    private const uint InputMouse = 0, InputKeyboard = 1;
+    private const uint MouseMoveFlag = 0x0001, MouseWheelFlag = 0x0800;
+    private const uint KeyExtended = 0x0001, KeyUp = 0x0002, KeyUnicode = 0x0004, KeyScanCode = 0x0008;
+    private static readonly uint[] ButtonDown = [0x0002, 0x0008, 0x0020], ButtonUp = [0x0004, 0x0010, 0x0040];
+
+    private static void Send(params Input[] inputs) => SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>());
+
+    private static Input Mouse(int dx, int dy, uint data, uint flags) =>
+        new() { Type = InputMouse, U = new InputUnion { Mi = new MouseInput { Dx = dx, Dy = dy, MouseData = data, Flags = flags } } };
+
+    public void MouseMove(int dx, int dy) => Send(Mouse(dx, dy, 0, MouseMoveFlag));
+
+    public void MouseWheel(int steps) => Send(Mouse(0, 0, unchecked((uint)(steps * 120)), MouseWheelFlag));
+
+    public void MouseButton(int button, bool down)
+    {
+        if (button is < 0 or > 2) return;
+        Send(Mouse(0, 0, 0, down ? ButtonDown[button] : ButtonUp[button]));
+    }
+
+    /// <summary>Arrow keys and the navigation block need the "extended" flag with scan codes.</summary>
+    private static bool IsExtended(int vk) => vk is >= 0x21 and <= 0x28 or 0x2D or 0x2E or 0x5B or 0x5C;
+
+    public void Key(int vk, bool down)
+    {
+        var scan = MapVirtualKey((uint)vk, 0);
+        var flags = down ? 0u : KeyUp;
+        var input = scan != 0
+            ? new KeybdInput { Scan = (ushort)scan, Flags = flags | KeyScanCode | (IsExtended(vk) ? KeyExtended : 0) }
+            : new KeybdInput { Vk = (ushort)vk, Flags = flags };
+        Send(new Input { Type = InputKeyboard, U = new InputUnion { Ki = input } });
+    }
+
+    public void Type(string text)
+    {
+        foreach (var ch in text)
+        {
+            if (ch == '\n') { Key(0x0D, true); Key(0x0D, false); continue; }
+            if (char.IsControl(ch)) continue;
+            Send(
+                new Input { Type = InputKeyboard, U = new InputUnion { Ki = new KeybdInput { Scan = ch, Flags = KeyUnicode } } },
+                new Input { Type = InputKeyboard, U = new InputUnion { Ki = new KeybdInput { Scan = ch, Flags = KeyUnicode | KeyUp } } });
+        }
     }
 }
 
@@ -115,7 +187,7 @@ public static class Drivers
     /// </summary>
     public static async Task<DownloadResult> DownloadAndRun(DriverInstaller d, IProgress<string> progress)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "PadLinkBridge");
+        var folder = Path.Combine(Path.GetTempPath(), "ZorinBridge");
         DownloadResult got;
         try { got = await new InstallerDownloader(Http).DownloadAsync(d, folder, progress); }
         catch (Exception e) { got = new(false, null, e.Message); }
@@ -143,8 +215,8 @@ public static class Drivers
     }
 
     /// <summary>
-    /// Hides the original PadLink from games with HidHide (so a game never sees two controllers) and
-    /// allows PadLink Bridge itself to keep reading it. One admin prompt.
+    /// Hides the original ZORIN from games with HidHide (so a game never sees two controllers) and
+    /// allows ZorinBridge itself to keep reading it. One admin prompt.
     /// </summary>
     public static async Task<bool> SetHidden(string cli, string instanceId, bool hide)
     {
@@ -164,18 +236,27 @@ public static class Drivers
     }
 }
 
-/// <summary>Small settings file in %APPDATA%\PadLinkBridge.</summary>
+/// <summary>Small settings file in %APPDATA%\ZorinBridge.</summary>
 public sealed class Settings
 {
     public bool HideOriginal { get; set; }
     public string? HiddenInstanceId { get; set; }
     public bool FirstRunDone { get; set; }
+    /// <summary>3.12.0: phone addresses the user allowed to use the Wi-Fi link (controller, mouse, keyboard).</summary>
+    public List<string> AllowedPhones { get; set; } = [];
+    /// <summary>3.12.0: addresses the user blocked.</summary>
+    public List<string> BlockedPhones { get; set; } = [];
 
-    private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PadLinkBridge", "settings.json");
+    private static string FolderOf(string app) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), app, "settings.json");
+    private static string FilePath => FolderOf("ZorinBridge");
+    /// <summary>Where versions before the ZORIN brand ("PadLink Bridge") kept the same settings.</summary>
+    private static string LegacyFilePath => FolderOf("PadLinkBridge");
 
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings(); }
+        // first start after the rename: take the old settings over (hidden device, allowed phones)
+        var path = File.Exists(FilePath) || !File.Exists(LegacyFilePath) ? FilePath : LegacyFilePath;
+        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new Settings(); }
         catch { return new Settings(); }
     }
 
@@ -190,7 +271,9 @@ public sealed class Settings
 public static class Autostart
 {
     private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string Name = "PadLinkBridge";
+    private const string Name = "ZorinBridge";
+    /// <summary>The entry versions 1.0.0/1.0.1 (then called "PadLink Bridge") created.</summary>
+    private const string LegacyName = "PadLinkBridge";
 
     public static bool Enabled
     {
@@ -199,7 +282,11 @@ public static class Autostart
         {
             using var k = Registry.CurrentUser.CreateSubKey(Key);
             if (value) k.SetValue(Name, $"\"{Environment.ProcessPath}\" --tray");
-            else k.DeleteValue(Name, throwOnMissingValue: false);
+            else
+            {
+                k.DeleteValue(Name, throwOnMissingValue: false);
+                k.DeleteValue(LegacyName, throwOnMissingValue: false); // the old brand's entry too
+            }
         }
     }
 }

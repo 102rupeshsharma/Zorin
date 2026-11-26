@@ -1,7 +1,7 @@
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 using Xunit;
 
-namespace PadLinkBridge.Tests;
+namespace ZorinBridge.Tests;
 
 /// <summary>
 /// Two phones on one PC, Xbox mode: a Mortal Kombat match. Each phone must drive only its own Xbox
@@ -12,8 +12,8 @@ public class TwoPlayerTests
     private readonly Dictionary<int, FakeXboxPad> _byOrder = new();
     private int _created;
     private readonly PadHub _hub;
-    private readonly FakePhone _p1 = new(@"\\?\hid#poco", "PadLink Gamepad");
-    private readonly FakePhone _p2 = new(@"\\?\hid#galaxy", "PadLink Gamepad P2");
+    private readonly FakePhone _p1 = new(@"\\?\hid#poco", "ZORIN Gamepad");
+    private readonly FakePhone _p2 = new(@"\\?\hid#galaxy", "ZORIN Gamepad P2");
 
     public TwoPlayerTests()
     {
@@ -31,10 +31,10 @@ public class TwoPlayerTests
     }
 
     [Theory]
-    [InlineData("PadLink Gamepad", 1)]
-    [InlineData("PadLink Gamepad P2", 2)]
-    [InlineData("PadLink Gamepad P4", 4)]
-    [InlineData("PadLink Gamepad p3 ", 3)]
+    [InlineData("ZORIN Gamepad", 1)]
+    [InlineData("ZORIN Gamepad P2", 2)]
+    [InlineData("ZORIN Gamepad P4", 4)]
+    [InlineData("ZORIN Gamepad p3 ", 3)]
     [InlineData("PS2 Gamepad", 1)]
     [InlineData("Wireless Controller", null)]
     [InlineData("Some P2 Thing", null)]
@@ -58,8 +58,8 @@ public class TwoPlayerTests
     {
         ConnectBoth();
         // P1 walks forward (right) and punches (□ → X); P2 blocks (R1 → RB) and crouches (down)
-        _p1.Send(new PadLinkReport(1 << ((int)PadLinkButton.Square - 1), PadLinkReport.HatReleased, 127, 0, 0, 0));
-        _p2.Send(new PadLinkReport(1 << ((int)PadLinkButton.R1 - 1), 4 /* hat down */, 0, 0, 0, 0));
+        _p1.Send(new ZorinReport(1 << ((int)ZorinButton.Square - 1), ZorinReport.HatReleased, 127, 0, 0, 0));
+        _p2.Send(new ZorinReport(1 << ((int)ZorinButton.R1 - 1), 4 /* hat down */, 0, 0, 0, 0));
 
         Assert.True(_p1Pad!.Seen.Has(XboxButtons.X));
         Assert.Equal(32767, _p1Pad.Seen.LeftX);
@@ -81,8 +81,8 @@ public class TwoPlayerTests
     public async Task BothPhonesMashingOnTheirOwnThreadsNeverMixUp()
     {
         ConnectBoth();
-        var p1Buttons = new[] { PadLinkButton.Square, PadLinkButton.Cross };      // X, A
-        var p2Buttons = new[] { PadLinkButton.Triangle, PadLinkButton.Circle };   // Y, B
+        var p1Buttons = new[] { ZorinButton.Square, ZorinButton.Cross };      // X, A
+        var p2Buttons = new[] { ZorinButton.Triangle, ZorinButton.Circle };   // Y, B
         var mixups = 0;
         var t1 = Task.Run(() =>
         {
@@ -111,8 +111,8 @@ public class TwoPlayerTests
     public void Player2DropsOut_Player1KeepsPlaying()
     {
         ConnectBoth();
-        _p1.Press(PadLinkButton.L1);
-        _p2.Press(PadLinkButton.Cross);
+        _p1.Press(ZorinButton.L1);
+        _p2.Press(ZorinButton.Cross);
         _p2.Disconnect(); // P2's phone battery died
 
         Assert.Equal(XboxState.Neutral, _p2Pad!.Seen); // released...
@@ -137,7 +137,7 @@ public class TwoPlayerTests
     [Fact]
     public void TwoPhonesBothLeftOnP1_TheSecondGetsP2()
     {
-        var other = new FakePhone(@"\\?\hid#friend", "PadLink Gamepad") { Hub = _hub };
+        var other = new FakePhone(@"\\?\hid#friend", "ZORIN Gamepad") { Hub = _hub };
         _p1.Connect();
         other.Connect();
         Assert.Equal([1, 2], _hub.Players.Select(p => p.Player));
@@ -146,7 +146,7 @@ public class TwoPlayerTests
     [Fact]
     public void AtMostFourPlayers()
     {
-        for (var i = 0; i < 6; i++) _hub.OnDeviceFound($"phone{i}", "PadLink Gamepad");
+        for (var i = 0; i < 6; i++) _hub.OnDeviceFound($"phone{i}", "ZORIN Gamepad");
         Assert.Equal(4, _hub.Count);
         Assert.Equal([1, 2, 3, 4], _hub.Players.Select(p => p.Player));
     }
@@ -164,8 +164,8 @@ public class TwoPlayerTests
     public void CloseAllReleasesAndUnplugsEveryPlayer()
     {
         ConnectBoth();
-        _p1.Press(PadLinkButton.R2);
-        _p2.Press(PadLinkButton.L2);
+        _p1.Press(ZorinButton.R2);
+        _p2.Press(ZorinButton.L2);
         _hub.CloseAll();
         foreach (var pad in new[] { _p1Pad!, _p2Pad! })
         {
@@ -174,7 +174,7 @@ public class TwoPlayerTests
             Assert.True(pad.Disposed);
         }
         Assert.Equal(0, _hub.Count);
-        Assert.False(_hub.OnDeviceFound("late", "PadLink Gamepad P2"));
+        Assert.False(_hub.OnDeviceFound("late", "ZORIN Gamepad P2"));
     }
 
     [Fact]
@@ -183,13 +183,13 @@ public class TwoPlayerTests
         const string guid = "#{4d1e55b2-f16f-11cf-88cb-001111000030}";
         var list = new List<HidCandidate>
         {
-            new(@"\\?\hid#galaxy" + guid, "PadLink Gamepad P2", 0x00E0, 0, true, 7),
+            new(@"\\?\hid#galaxy" + guid, "ZORIN Gamepad P2", 0x00E0, 0, true, 7),
             new(@"\\?\hid#mouse" + guid, "USB Mouse", 0x046D, 0xC077, false, 8),
             new(@"\\?\hid#xbox" + guid, "Controller (XBOX 360 For Windows)", 0x045E, 0x028E, true, 15),
-            new(@"\\?\hid#poco" + guid, "PadLink Gamepad", 0x00E0, 0, true, 7),
+            new(@"\\?\hid#poco" + guid, "ZORIN Gamepad", 0x00E0, 0, true, 7),
         };
         var picked = DeviceMatcher.PickAll(list);
-        Assert.Equal(["PadLink Gamepad", "PadLink Gamepad P2"], picked.Select(p => p.ProductName));
+        Assert.Equal(["ZORIN Gamepad", "ZORIN Gamepad P2"], picked.Select(p => p.ProductName));
     }
 
     [Fact]
@@ -201,13 +201,13 @@ public class TwoPlayerTests
     }
 }
 
-/// <summary>PadLink 3.9.0 "Diagonal buttons for emulators": the longer report and what Xbox games see.</summary>
+/// <summary>ZORIN 3.9.0 "Diagonal buttons for emulators": the longer report and what Xbox games see.</summary>
 public class DiagonalButtonTests
 {
     [Fact]
     public void OldSevenByteReportsStillParseWithNoDiagonals()
     {
-        var r = PadLinkReport.Parse(new PadLinkReport(2, PadLinkReport.HatReleased, 10, -20, 30, -40).ToBytes())!.Value;
+        var r = ZorinReport.Parse(new ZorinReport(2, ZorinReport.HatReleased, 10, -20, 30, -40).ToBytes())!.Value;
         Assert.Equal(0, r.Diagonals);
         Assert.Equal((sbyte)10, r.LeftX);
     }
@@ -215,9 +215,9 @@ public class DiagonalButtonTests
     [Fact]
     public void EightByteReportCarriesTheDiagonalByte()
     {
-        var bytes = new PadLinkReport(0, PadLinkReport.HatReleased, 0, 0, 0, 0, Diagonals: 0b1000_0001).ToBytes(extended: true);
+        var bytes = new ZorinReport(0, ZorinReport.HatReleased, 0, 0, 0, 0, Diagonals: 0b1000_0001).ToBytes(extended: true);
         Assert.Equal(8, bytes.Length);
-        Assert.Equal(0b1000_0001, PadLinkReport.Parse(bytes)!.Value.Diagonals);
+        Assert.Equal(0b1000_0001, ZorinReport.Parse(bytes)!.Value.Diagonals);
     }
 
     [Theory]
@@ -227,7 +227,7 @@ public class DiagonalButtonTests
     [InlineData(0b1000, 32767, -32767)]  // left ↘
     public void LeftDiagonalButtonBecomesAFullLeftStickDiagonal(int bit, int x, int y)
     {
-        var s = XboxMapper.Map(new PadLinkReport(0, PadLinkReport.HatReleased, 0, 0, 0, 0, Diagonals: bit));
+        var s = XboxMapper.Map(new ZorinReport(0, ZorinReport.HatReleased, 0, 0, 0, 0, Diagonals: bit));
         Assert.Equal(x, s.LeftX);
         Assert.Equal(y, s.LeftY);
         Assert.Equal(0, s.RightX);
@@ -237,7 +237,7 @@ public class DiagonalButtonTests
     [Fact]
     public void RightDiagonalButtonMovesOnlyTheRightStick()
     {
-        var s = XboxMapper.Map(new PadLinkReport(0, PadLinkReport.HatReleased, 50, 0, 0, 0, Diagonals: 0b1000_0000)); // right ↘
+        var s = XboxMapper.Map(new ZorinReport(0, ZorinReport.HatReleased, 50, 0, 0, 0, Diagonals: 0b1000_0000)); // right ↘
         Assert.Equal(32767, s.RightX);
         Assert.Equal(-32767, s.RightY);
         Assert.Equal(XboxMapper.Axis(50), s.LeftX); // the thumb on the left stick is untouched
@@ -246,8 +246,8 @@ public class DiagonalButtonTests
     [Fact]
     public void ReleasingTheDiagonalGivesTheStickBack()
     {
-        var held = XboxMapper.Map(new PadLinkReport(0, PadLinkReport.HatReleased, 0, 0, 0, 0, Diagonals: 1));
-        var released = XboxMapper.Map(new PadLinkReport(0, PadLinkReport.HatReleased, 0, 0, 0, 0, Diagonals: 0));
+        var held = XboxMapper.Map(new ZorinReport(0, ZorinReport.HatReleased, 0, 0, 0, 0, Diagonals: 1));
+        var released = XboxMapper.Map(new ZorinReport(0, ZorinReport.HatReleased, 0, 0, 0, 0, Diagonals: 0));
         Assert.NotEqual(0, held.LeftX);
         Assert.Equal(XboxState.Neutral, released);
     }
@@ -255,7 +255,7 @@ public class DiagonalButtonTests
     [Fact]
     public void ThePhoneWithDiagonalButtonsIsStillFound()
     {
-        var c = new HidCandidate(@"\?\hid#x#1#{4d1e55b2-f16f-11cf-88cb-001111000030}", "PadLink Gamepad", 0x00E0, 0, true, 8);
+        var c = new HidCandidate(@"\?\hid#x#1#{4d1e55b2-f16f-11cf-88cb-001111000030}", "ZORIN Gamepad", 0x00E0, 0, true, 8);
         Assert.Equal(c, DeviceMatcher.Pick([c]));
         Assert.True(DeviceMatcher.Score(c) >= DeviceMatcher.Score(c with { MaxInputReportLength = 7 }));
     }

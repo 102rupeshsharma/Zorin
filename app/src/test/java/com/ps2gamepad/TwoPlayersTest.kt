@@ -42,21 +42,21 @@ import org.robolectric.annotation.Config
 /** Names per player: player 1 must stay exactly what every earlier version used (no re-pairing). */
 class PlayerSlotTest {
     @Test fun player1KeepsTheOldNames() {
-        assertEquals("PadLink", PlayerSlot.phoneName(1))
-        assertEquals("PadLink Gamepad", PlayerSlot.controllerName(1))
+        assertEquals("ZORIN", PlayerSlot.phoneName(1))
+        assertEquals("ZORIN Gamepad", PlayerSlot.controllerName(1))
     }
 
     @Test fun otherPlayersGetTheirNumber() {
-        assertEquals("PadLink P2", PlayerSlot.phoneName(2))
-        assertEquals("PadLink Gamepad P2", PlayerSlot.controllerName(2))
-        assertEquals("PadLink Gamepad P4", PlayerSlot.controllerName(4))
-        assertEquals("out of range is clamped", "PadLink Gamepad P4", PlayerSlot.controllerName(9))
-        assertEquals("PadLink", PlayerSlot.phoneName(0))
+        assertEquals("ZORIN P2", PlayerSlot.phoneName(2))
+        assertEquals("ZORIN Gamepad P2", PlayerSlot.controllerName(2))
+        assertEquals("ZORIN Gamepad P4", PlayerSlot.controllerName(4))
+        assertEquals("out of range is clamped", "ZORIN Gamepad P4", PlayerSlot.controllerName(9))
+        assertEquals("ZORIN", PlayerSlot.phoneName(0))
     }
 
     @Test fun ownNamesAreNeverMistakenForThePhonesRealName() {
-        for (n in listOf("PadLink", "PadLink P2", "PadLink P4", "PS2 Gamepad")) assertTrue(n, PlayerSlot.isGamepadName(n))
-        for (n in listOf("POCO F6", "Galaxy A54", "PadLink fan's phone", null)) assertFalse("$n", PlayerSlot.isGamepadName(n))
+        for (n in listOf("ZORIN", "ZORIN P2", "ZORIN P4", "PS2 Gamepad")) assertTrue(n, PlayerSlot.isGamepadName(n))
+        for (n in listOf("POCO F6", "Galaxy A54", "ZORIN fan's phone", null)) assertFalse("$n", PlayerSlot.isGamepadName(n))
     }
 }
 
@@ -94,8 +94,8 @@ class TwoPlayersViewModelTest {
         val p = phone("POCO F6")
         open(p)
         assertEquals(1, p.vm.player.value)
-        assertEquals("PadLink", p.names.name)
-        assertEquals("PadLink Gamepad", p.hid.controllerName)
+        assertEquals("ZORIN", p.names.name)
+        assertEquals("ZORIN Gamepad", p.hid.controllerName)
     }
 
     @Test fun makingTheSecondPhonePlayer2RenamesIt() = runTest(dispatcher) {
@@ -103,9 +103,9 @@ class TwoPlayersViewModelTest {
         open(p)
         assertTrue(p.vm.setPlayer(2)); runCurrent()
         assertEquals(2, p.vm.player.value)
-        assertEquals("PadLink P2", p.names.name)
-        assertEquals("PadLink P2", p.vm.phoneName.value)
-        assertEquals("PadLink Gamepad P2", p.hid.controllerName)
+        assertEquals("ZORIN P2", p.names.name)
+        assertEquals("ZORIN P2", p.vm.phoneName.value)
+        assertEquals("ZORIN Gamepad P2", p.hid.controllerName)
         assertEquals("remembered", 2, p.prefs.load())
         assertEquals("the phone's real name is kept for later", "Galaxy A54", p.names.originalName)
     }
@@ -113,10 +113,10 @@ class TwoPlayersViewModelTest {
     @Test fun thePlayerIsRememberedWhenTheAppOpensAgain() = runTest(dispatcher) {
         val p = phone("Galaxy A54", savedPlayer = 2)
         assertEquals(2, p.vm.player.value)
-        assertEquals("set before anything registers", "PadLink Gamepad P2", p.hid.controllerName)
+        assertEquals("set before anything registers", "ZORIN Gamepad P2", p.hid.controllerName)
         open(p)
         connect(p)
-        assertEquals(listOf("PadLink Gamepad P2"), p.hid.registeredNames)
+        assertEquals(listOf("ZORIN Gamepad P2"), p.hid.registeredNames)
     }
 
     @Test fun twoPhonesOnOnePcPlayAtTheSameTime() = runTest(dispatcher) {
@@ -128,8 +128,8 @@ class TwoPlayersViewModelTest {
 
         assertTrue(p1.vm.hidState.value.isConnected)
         assertTrue(p2.vm.hidState.value.isConnected)
-        assertEquals("PadLink Gamepad", p1.hid.registeredNames.last())
-        assertEquals("PadLink Gamepad P2", p2.hid.registeredNames.last())
+        assertEquals("ZORIN Gamepad", p1.hid.registeredNames.last())
+        assertEquals("ZORIN Gamepad P2", p2.hid.registeredNames.last())
         assertNotEquals(p1.names.name, p2.names.name)
 
         // fight: player 1 punches (Square), player 2 blocks (L1) at the same moment
@@ -145,7 +145,7 @@ class TwoPlayersViewModelTest {
         open(p); connect(p)
         assertFalse(p.vm.setPlayer(2))
         assertEquals(1, p.vm.player.value)
-        assertEquals("PadLink", p.names.name)
+        assertEquals("ZORIN", p.names.name)
         assertTrue("still connected", p.vm.hidState.value.isConnected)
     }
 
@@ -158,7 +158,7 @@ class TwoPlayersViewModelTest {
         assertEquals("old registration removed", 1, p.hid.unregisterCalls)
         assertFalse("waits for Connect again", p.vm.connectRequested.value)
         connect(p)
-        assertEquals("PadLink Gamepad P2", p.hid.registeredNames.last())
+        assertEquals("ZORIN Gamepad P2", p.hid.registeredNames.last())
     }
 
     @Test fun backToPlayer1AndTheRealNameStillRestores() = runTest(dispatcher) {
@@ -166,8 +166,8 @@ class TwoPlayersViewModelTest {
         open(p)
         p.vm.setPlayer(2); runCurrent()
         p.vm.setPlayer(1); runCurrent()
-        assertEquals("PadLink", p.names.name)
-        assertEquals("PadLink Gamepad", p.hid.controllerName)
+        assertEquals("ZORIN", p.names.name)
+        assertEquals("ZORIN Gamepad", p.hid.controllerName)
         p.vm.restorePhoneName()
         assertEquals("Galaxy A54", p.names.name)
     }
@@ -193,8 +193,8 @@ class TwoPlayersUiTest {
     @Test fun tapP2OnTheHomeScreen() {
         rule.onNodeWithTag("player_2").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(2, vm.player.value) }
-        rule.onNodeWithText("\"PadLink P2\"").performScrollTo().assertIsDisplayed()
-        rule.runOnIdle { assertEquals("PadLink Gamepad P2", hid.controllerName) }
+        rule.onNodeWithText("\"ZORIN P2\"").performScrollTo().assertIsDisplayed()
+        rule.runOnIdle { assertEquals("ZORIN Gamepad P2", hid.controllerName) }
     }
 
     @Test fun whileConnectedThePlayerIsLocked() {

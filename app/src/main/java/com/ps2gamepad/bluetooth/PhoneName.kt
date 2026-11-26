@@ -7,22 +7,23 @@ import androidx.core.content.edit
 
 /**
  * Windows shows a Bluetooth gamepad under the PHONE's Bluetooth name (not the app name).
- * This renames the phone to [GAMEPAD_NAME] so the PC lists "PadLink", and remembers the
+ * This renames the phone to [GAMEPAD_NAME] so the PC lists "ZORIN", and remembers the
  * original name so it can be restored. Names used by older versions ([LEGACY_NAMES]) are treated
  * as gamepad names, never saved as the phone's own name.
  */
 interface PhoneNameControl {
     fun current(): String?
-    /** Sets the gamepad [name] ("PadLink", or "PadLink P2" for player 2) if it is not already set. True when it is (now) set. */
+    /** Sets the gamepad [name] ("ZORIN", or "ZORIN P2" for player 2) if it is not already set. True when it is (now) set. */
     fun applyGamepadName(name: String = GAMEPAD_NAME): Boolean
     /** Restores the name the phone had before; returns true on success. */
     fun restoreOriginal(): Boolean
     val originalName: String?
 
     companion object {
-        const val GAMEPAD_NAME = "PadLink"
+        const val GAMEPAD_NAME = "ZORIN"
         /** Bluetooth names set by earlier versions (1.0 - 1.9 used "PS2 Gamepad"). */
-        val LEGACY_NAMES = setOf("PS2 Gamepad")
+        /** Bluetooth names set by earlier versions: 1.0 - 1.9 "PS2 Gamepad", 2.0 - 3.12 "PadLink" (before the ZORIN brand). */
+        val LEGACY_NAMES = setOf("PS2 Gamepad", "PadLink")
     }
 }
 

@@ -237,8 +237,16 @@ data class ExtraButton(
     /** 3.11.0: own text (null = the normal label) and own shape (null = the normal shape). */
     val label: String? = null,
     val shape: ButtonShape? = null,
+    /** 3.12.0: Normal, Turbo (repeats while held) or Toggle (tap on, tap off). Plain buttons only. */
+    val mode: ButtonMode = ButtonMode.NORMAL,
+    /**
+     * 3.12.0: a PC keyboard key (Windows virtual-key code) instead of a controller button. Needs the PC link
+     * over Wi-Fi (ZorinBridge). Null = a normal controller button.
+     */
+    val pcKey: Int? = null,
 ) {
     val isStickDirection: Boolean get() = stickDirection != null
+    val isPcKey: Boolean get() = pcKey != null && stickDirection == null && steps.isEmpty()
     val isCombo: Boolean get() = steps.isNotEmpty() && stickDirection == null
     /** A combo with several steps plays as a sequence; one step is held together. */
     val isSequence: Boolean get() = steps.size > 1
@@ -251,6 +259,7 @@ data class ExtraButton(
         stepMs = stepMs.coerceIn(MIN_STEP_MS, MAX_STEP_MS),
         stickDirection = stickDirection?.takeIf { it.isValid },
         label = ButtonShape.cleanLabel(label),
+        pcKey = pcKey?.takeIf { it in 1..254 },
     )
 
     companion object {
@@ -310,6 +319,8 @@ data class ControllerProfile(
     val extraButtons: List<ExtraButton> = emptyList(),
     /** Gyro aiming (right stick). New field name: the old tilt-based "gyro" settings are ignored. */
     val gyroAim: GyroAim = GyroAim(),
+    /** 3.12.0: turbo / toggle buttons, ghost mode, button feel, analog triggers, tilt steering (all off by default). */
+    val extras: PlayExtras = PlayExtras(),
 ) {
     fun sanitized() = copy(
         name = name.trim().take(MAX_NAME).ifEmpty { "Profile" },
@@ -318,6 +329,7 @@ data class ControllerProfile(
         right = right.sanitized(),
         placements = placements.mapValues { it.value.sanitized() },
         gyroAim = gyroAim.sanitized(),
+        extras = extras.sanitized(),
         extraButtons = extraButtons.distinctBy { it.id }.filter { it.id.isNotBlank() }.take(MAX_EXTRA_BUTTONS).map { it.sanitized() },
     )
 
@@ -346,8 +358,108 @@ data class ProfileStore(
      * at pairing). Off = exactly the controller of earlier versions.
      */
     val diagonalButtons: Boolean = false,
+    /**
+     * 3.12.0 (opt-in, all layouts): the phone registers with two analog trigger axes (L2 = Slider, R2 = Dial,
+     * after every existing axis) and a vibration channel ZorinBridge can use for game rumble. Needs pairing
+     * again once. Off = exactly the controller of earlier versions.
+     */
+    val advancedController: Boolean = false,
+    /** 3.12.0: how strongly game rumble vibrates the phone (0 = never, 1 = full). */
+    val rumbleStrength: Float = 1f,
+    /** 3.12.0: the PC link over Wi-Fi to ZorinBridge (off by default). */
+    val pcLink: PcLinkSettings = PcLinkSettings(),
 ) {
     val active: ControllerProfile get() = profiles.firstOrNull { it.id == activeId } ?: profiles.first()
+}
+
+/**
+ * 3.12.0: Wi-Fi connection to ZorinBridge on the PC. Carries game rumble, ping, mouse & keyboard, and, when
+ * [controllerOverWifi] is on, the controller itself (instead of Bluetooth).
+ */
+@Serializable
+data class PcLinkSettings(
+    val enabled: Boolean = false,
+    /** The controller goes over Wi-Fi (ZorinBridge shows it as an Xbox controller) instead of Bluetooth. */
+    val controllerOverWifi: Boolean = false,
+    /** The PC's address (e.g. 192.168.1.20); blank = find ZorinBridge on the network automatically. */
+    val pcAddress: String = "",
+) {
+    val wifiController: Boolean get() = enabled && controllerOverWifi
+}
+
+/** 3.12.0: how a button behaves while held. Every mode sends the same button; only the timing changes. */
+@Serializable
+enum class ButtonMode(val label: String) {
+    NORMAL("Normal"),
+    /** Pressed and released over and over while held ([PlayExtras.turboHz] times a second). */
+    TURBO("Turbo"),
+    /** One tap holds the button down, the next tap lets it go. */
+    TOGGLE("Toggle"),
+}
+
+/** 3.12.0: vibration on a button press. [SYSTEM] = the phone's own key click (as before). */
+@Serializable
+enum class HapticLevel(val label: String) { SYSTEM("Phone default"), LIGHT("Light"), MEDIUM("Medium"), STRONG("Strong") }
+
+/**
+ * 3.12.0: tilt the phone like a steering wheel to move the left stick left/right (racing games). Touching the left
+ * stick still wins over the tilt.
+ */
+@Serializable
+data class TiltSteering(
+    val enabled: Boolean = false,
+    /** Tilt (degrees) that gives full steering lock. Smaller = more sensitive. */
+    val maxAngle: Float = 30f,
+    /** Tilt (degrees) around the centre that does nothing, so the car drives straight. */
+    val deadZone: Float = 2f,
+    val invert: Boolean = false,
+    /** The tilt (degrees) that counts as "straight", set with "Set centre". */
+    val centerAngle: Float = 0f,
+) {
+    fun sanitized() = copy(
+        maxAngle = maxAngle.finiteOr(30f).coerceIn(10f, 60f),
+        deadZone = deadZone.finiteOr(2f).coerceIn(0f, 10f),
+        centerAngle = centerAngle.finiteOr(0f).coerceIn(-45f, 45f),
+    )
+}
+
+/** 3.12.0 per-layout extras. Every default keeps the controller exactly as in earlier versions. */
+@Serializable
+data class PlayExtras(
+    /** Turbo / Toggle per built-in button; missing = Normal. */
+    val buttonModes: Map<ControlId, ButtonMode> = emptyMap(),
+    /** Turbo presses per second. */
+    val turboHz: Int = DEFAULT_TURBO_HZ,
+    /** Ghost mode: the controls fade out while no finger touches them, and come back on the next touch. */
+    val ghostMode: Boolean = false,
+    /** Opacity of the faded controls in ghost mode. */
+    val ghostOpacity: Float = 0.12f,
+    /**
+     * Analog L2/R2: how far down the button the finger is sets how hard the trigger is pressed (top = light,
+     * bottom = full). Needs "Analog L2/R2 + vibration" or the Wi-Fi controller. The digital L2/R2 is still pressed.
+     */
+    val analogTriggers: Boolean = false,
+    val hapticLevel: HapticLevel = HapticLevel.SYSTEM,
+    /** A short click sound on every press. */
+    val pressSound: Boolean = false,
+    val tilt: TiltSteering = TiltSteering(),
+) {
+    fun modeOf(id: ControlId): ButtonMode = buttonModes[id] ?: ButtonMode.NORMAL
+
+    fun sanitized() = copy(
+        buttonModes = buttonModes.filterKeys { it in ControlId.customizable }.filterValues { it != ButtonMode.NORMAL },
+        turboHz = turboHz.coerceIn(MIN_TURBO_HZ, MAX_TURBO_HZ),
+        ghostOpacity = ghostOpacity.finiteOr(0.12f).coerceIn(MIN_GHOST_OPACITY, 0.6f),
+        tilt = tilt.sanitized(),
+    )
+
+    companion object {
+        const val DEFAULT_TURBO_HZ = 12
+        const val MIN_TURBO_HZ = 4
+        const val MAX_TURBO_HZ = 30
+        /** Never fully invisible (same rule as the per-control opacity). */
+        const val MIN_GHOST_OPACITY = 0.05f
+    }
 }
 
 @Serializable

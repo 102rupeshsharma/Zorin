@@ -1,9 +1,9 @@
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 using Xunit;
 
-namespace PadLinkBridge.Tests;
+namespace ZorinBridge.Tests;
 
-/// <summary>PadLink's reports, decoded exactly like the phone encodes them (HidReportManager.kt).</summary>
+/// <summary>ZORIN's reports, decoded exactly like the phone encodes them (HidReportManager.kt).</summary>
 public class ReportTests
 {
     [Fact]
@@ -11,10 +11,10 @@ public class ReportTests
     {
         // Cross (2) + Start (10), hat 2 (right), sticks
         var bytes = new byte[] { 1, 0b0000_0010, (byte)(0b0010 | (2 << 4)), 127, unchecked((byte)-127), 10, unchecked((byte)-20) };
-        var r = PadLinkReport.Parse(bytes)!.Value;
-        Assert.True(r.IsPressed(PadLinkButton.Cross));
-        Assert.True(r.IsPressed(PadLinkButton.Start));
-        Assert.False(r.IsPressed(PadLinkButton.Square));
+        var r = ZorinReport.Parse(bytes)!.Value;
+        Assert.True(r.IsPressed(ZorinButton.Cross));
+        Assert.True(r.IsPressed(ZorinButton.Start));
+        Assert.False(r.IsPressed(ZorinButton.Square));
         Assert.Equal(2, r.Hat);
         Assert.Equal((sbyte)127, r.LeftX); Assert.Equal((sbyte)-127, r.LeftY);
         Assert.Equal((sbyte)10, r.RightX); Assert.Equal((sbyte)-20, r.RightY);
@@ -23,10 +23,10 @@ public class ReportTests
     [Fact]
     public void RoundTripsAllTwelveButtons()
     {
-        foreach (var b in Enum.GetValues<PadLinkButton>())
+        foreach (var b in Enum.GetValues<ZorinButton>())
         {
-            var r = new PadLinkReport(1 << ((int)b - 1), PadLinkReport.HatReleased, 0, 0, 0, 0);
-            var back = PadLinkReport.Parse(r.ToBytes())!.Value;
+            var r = new ZorinReport(1 << ((int)b - 1), ZorinReport.HatReleased, 0, 0, 0, 0);
+            var back = ZorinReport.Parse(r.ToBytes())!.Value;
             Assert.True(back.IsPressed(b), b.ToString());
             Assert.Equal(r, back);
         }
@@ -36,32 +36,32 @@ public class ReportTests
     [InlineData(new byte[] { })]
     [InlineData(new byte[] { 1, 0, 0x80, 0, 0, 0 })]           // too short
     [InlineData(new byte[] { 2, 0xFF, 0x80, 0, 0, 0, 0 })]     // another report ID
-    public void RejectsAnythingThatIsNotAPadLinkReport(byte[] data) => Assert.Null(PadLinkReport.Parse(data));
+    public void RejectsAnythingThatIsNotAZorinReport(byte[] data) => Assert.Null(ZorinReport.Parse(data));
 
     [Fact]
     public void NeutralReportIsNeutral()
     {
-        var r = PadLinkReport.Parse(new byte[] { 1, 0, 0x80, 0, 0, 0, 0 })!.Value;
-        Assert.Equal(PadLinkReport.Neutral, r);
+        var r = ZorinReport.Parse(new byte[] { 1, 0, 0x80, 0, 0, 0, 0 })!.Value;
+        Assert.Equal(ZorinReport.Neutral, r);
     }
 }
 
 public class MapperTests
 {
-    private static XboxState Press(PadLinkButton b) => XboxMapper.Map(new PadLinkReport(1 << ((int)b - 1), 8, 0, 0, 0, 0));
+    private static XboxState Press(ZorinButton b) => XboxMapper.Map(new ZorinReport(1 << ((int)b - 1), 8, 0, 0, 0, 0));
 
     [Theory]
-    [InlineData(PadLinkButton.Cross, XboxButtons.A)]
-    [InlineData(PadLinkButton.Circle, XboxButtons.B)]
-    [InlineData(PadLinkButton.Square, XboxButtons.X)]
-    [InlineData(PadLinkButton.Triangle, XboxButtons.Y)]
-    [InlineData(PadLinkButton.L1, XboxButtons.LeftShoulder)]
-    [InlineData(PadLinkButton.R1, XboxButtons.RightShoulder)]
-    [InlineData(PadLinkButton.Select, XboxButtons.Back)]
-    [InlineData(PadLinkButton.Start, XboxButtons.Start)]
-    [InlineData(PadLinkButton.L3, XboxButtons.LeftThumb)]
-    [InlineData(PadLinkButton.R3, XboxButtons.RightThumb)]
-    public void EachButtonPressesExactlyItsXboxButton(PadLinkButton from, XboxButtons to)
+    [InlineData(ZorinButton.Cross, XboxButtons.A)]
+    [InlineData(ZorinButton.Circle, XboxButtons.B)]
+    [InlineData(ZorinButton.Square, XboxButtons.X)]
+    [InlineData(ZorinButton.Triangle, XboxButtons.Y)]
+    [InlineData(ZorinButton.L1, XboxButtons.LeftShoulder)]
+    [InlineData(ZorinButton.R1, XboxButtons.RightShoulder)]
+    [InlineData(ZorinButton.Select, XboxButtons.Back)]
+    [InlineData(ZorinButton.Start, XboxButtons.Start)]
+    [InlineData(ZorinButton.L3, XboxButtons.LeftThumb)]
+    [InlineData(ZorinButton.R3, XboxButtons.RightThumb)]
+    public void EachButtonPressesExactlyItsXboxButton(ZorinButton from, XboxButtons to)
     {
         var s = Press(from);
         Assert.Equal(to, s.Buttons);
@@ -71,8 +71,8 @@ public class MapperTests
     [Fact]
     public void L2AndR2AreFullTriggers()
     {
-        Assert.Equal(new XboxState(XboxButtons.None, 255, 0, 0, 0, 0, 0), Press(PadLinkButton.L2));
-        Assert.Equal(new XboxState(XboxButtons.None, 0, 255, 0, 0, 0, 0), Press(PadLinkButton.R2));
+        Assert.Equal(new XboxState(XboxButtons.None, 255, 0, 0, 0, 0, 0), Press(ZorinButton.L2));
+        Assert.Equal(new XboxState(XboxButtons.None, 0, 255, 0, 0, 0, 0), Press(ZorinButton.R2));
     }
 
     [Fact]
@@ -85,17 +85,17 @@ public class MapperTests
             XboxButtons.DpadLeft, XboxButtons.DpadUp | XboxButtons.DpadLeft, XboxButtons.None,
         };
         for (var hat = 0; hat <= 8; hat++)
-            Assert.Equal(expected[hat], XboxMapper.Map(new PadLinkReport(0, hat, 0, 0, 0, 0)).Buttons);
+            Assert.Equal(expected[hat], XboxMapper.Map(new ZorinReport(0, hat, 0, 0, 0, 0)).Buttons);
     }
 
     [Fact]
     public void SticksUseTheFullXboxRangeAndUpIsUp()
     {
-        // PadLink: left stick fully up-right (y negative = up), right stick fully down-left
-        var s = XboxMapper.Map(new PadLinkReport(0, 8, 127, -127, -127, 127));
+        // ZORIN: left stick fully up-right (y negative = up), right stick fully down-left
+        var s = XboxMapper.Map(new ZorinReport(0, 8, 127, -127, -127, 127));
         Assert.Equal(32767, s.LeftX); Assert.Equal(32767, s.LeftY);    // XInput: + = up
         Assert.Equal(-32767, s.RightX); Assert.Equal(-32767, s.RightY);
-        var c = XboxMapper.Map(PadLinkReport.Neutral);
+        var c = XboxMapper.Map(ZorinReport.Neutral);
         Assert.Equal(XboxState.Neutral, c);
     }
 
@@ -117,7 +117,7 @@ public class MapperTests
     public void EverythingAtOnce()
     {
         var all = (1 << 12) - 1;
-        var s = XboxMapper.Map(new PadLinkReport(all, 0, 0, 0, 0, 0));
+        var s = XboxMapper.Map(new ZorinReport(all, 0, 0, 0, 0, 0));
         var expected = XboxButtons.A | XboxButtons.B | XboxButtons.X | XboxButtons.Y | XboxButtons.LeftShoulder |
             XboxButtons.RightShoulder | XboxButtons.Back | XboxButtons.Start | XboxButtons.LeftThumb | XboxButtons.RightThumb | XboxButtons.DpadUp;
         Assert.Equal(expected, s.Buttons);
@@ -131,13 +131,13 @@ public class DeviceMatcherTests
         new(path, name, vid, 0x1234, gamepad, len);
 
     [Fact]
-    public void FindsPadLinkByNameAndShape()
+    public void FindsZorinByNameAndShape()
     {
         var picked = DeviceMatcher.Pick(new[]
         {
             C("Logitech USB Receiver", gamepad: false, len: 9, path: "a"),
             C("Controller (XBOX 360 For Windows)", vid: DeviceMatcher.MicrosoftVendorId, len: 16, path: "b"),
-            C("PadLink", path: "c"),
+            C("ZORIN", path: "c"),
         });
         Assert.Equal("c", picked?.DevicePath);
     }
@@ -154,15 +154,15 @@ public class DeviceMatcherTests
     [Fact]
     public void NameBeatsShapeOnly()
     {
-        var picked = DeviceMatcher.Pick(new[] { C("Some 7-byte pad", path: "a"), C("PadLink", path: "z") });
+        var picked = DeviceMatcher.Pick(new[] { C("Some 7-byte pad", path: "a"), C("ZORIN", path: "z") });
         Assert.Equal("z", picked?.DevicePath);
     }
 
     [Fact]
     public void NeverPicksOurOwnVirtualXboxControllerOrNonGamepads()
     {
-        Assert.Equal(0, DeviceMatcher.Score(C("PadLink", vid: DeviceMatcher.MicrosoftVendorId)));
-        Assert.Equal(0, DeviceMatcher.Score(C("PadLink keyboard", gamepad: false)));
+        Assert.Equal(0, DeviceMatcher.Score(C("ZORIN", vid: DeviceMatcher.MicrosoftVendorId)));
+        Assert.Equal(0, DeviceMatcher.Score(C("ZORIN keyboard", gamepad: false)));
         Assert.Null(DeviceMatcher.Pick(new[] { C("DualSense", len: 64) }));
     }
 
@@ -174,16 +174,16 @@ public class DeviceMatcherTests
         Assert.Null(DeviceMatcher.InstanceIdFromPath("garbage"));
     }
 
-    /// <summary>The real PadLink as Windows 11 listed it on the developer laptop (self-test output).</summary>
+    /// <summary>The real ZORIN as Windows 11 listed it on the developer laptop (self-test output).</summary>
     [Fact]
-    public void RealPadLinkFromThisLaptopIsPickedAndHidHideIdIsRight()
+    public void RealZorinFromThisLaptopIsPickedAndHidHideIdIsRight()
     {
         const string path = @"\\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&000100e0_pid&0000&col01#8&29c5e746&3&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
         var list = new List<HidCandidate>
         {
             new(@"\\?\hid#vid_046d&pid_c52b&mi_01&col01#7&1&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", "USB Receiver", 0x046D, 0xC52B, false, 8),
             new(@"\\?\hid#vid_045e&pid_028e#1&2&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}", "Controller (XBOX 360 For Windows)", 0x045E, 0x028E, true, 15),
-            new(path, "PadLink Gamepad", 0x00E0, 0x0000, true, 7),
+            new(path, "ZORIN Gamepad", 0x00E0, 0x0000, true, 7),
         };
         Assert.Equal(path, DeviceMatcher.Pick(list)!.DevicePath);
         Assert.Equal(@"HID\{00001124-0000-1000-8000-00805F9B34FB}_VID&000100E0_PID&0000&COL01\8&29C5E746&3&0000", DeviceMatcher.InstanceIdFromPath(path));

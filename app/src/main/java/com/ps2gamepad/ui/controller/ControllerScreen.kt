@@ -131,6 +131,24 @@ fun ControllerScreen(vm: MainViewModel) {
     val mapping by vm.mappingMode.collectAsStateWithLifecycle()
     var mappingNeedsSetting by remember { mutableStateOf(false) }
     LaunchedEffect(mappingNeedsSetting) { if (mappingNeedsSetting) { delay(6000); mappingNeedsSetting = false } }
+    // 3.12.0
+    val link by vm.linkState.collectAsStateWithLifecycle()
+    val statsOn by vm.statsHud.collectAsStateWithLifecycle()
+    var showTouchpad by remember { mutableStateOf(false) }
+    val wifiCtl = store.pcLink.wifiController
+    val connected = vm.inputsReachPc(hid.isConnected, link)
+    val extras = profile.extras
+    // ghost mode: the controls fade out while no finger is on them, and come back at the next touch
+    val fingers by vm.input.activePointers.collectAsStateWithLifecycle()
+    var faded by remember { mutableStateOf(false) }
+    LaunchedEffect(extras.ghostMode, fingers, editing) {
+        if (!extras.ghostMode || editing || fingers > 0) { faded = false; return@LaunchedEffect }
+        delay(GHOST_DELAY_MS); faded = true
+    }
+    val ghostAlpha by androidx.compose.animation.core.animateFloatAsState(
+        if (faded) extras.ghostOpacity else 1f,
+        androidx.compose.animation.core.tween(if (faded) 500 else 80), label = "ghost",
+    )
 
     // Back: press twice within 2 s to leave, so a stray edge swipe cannot end a game session.
     var lastBack by remember { mutableLongStateOf(0L) }
@@ -139,13 +157,15 @@ fun ControllerScreen(vm: MainViewModel) {
         // 3.7.1: Back closes what is open first (the ☰ menu, then Settings), like every Android screen
         if (showMenu) { showMenu = false; return@BackHandler }
         if (showSettings) { showSettings = false; return@BackHandler }
+        if (showTouchpad) { showTouchpad = false; vm.releasePcKeys(); return@BackHandler }
         if (editing) { vm.setEditMode(false); return@BackHandler }
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000) vm.navigate(Screen.HOME) else { lastBack = now; backHint = true; vm.input.releaseAll() }
     }
     LaunchedEffect(backHint) { if (backHint) { delay(2000); backHint = false } }
 
-    CompositionLocalProvider(LocalNeu provides neu) {
+    val pcKeys: (String, Int, Boolean) -> Unit = remember(vm) { { src, vk, down -> vm.setPcKey(src, vk, down) } }
+    CompositionLocalProvider(LocalNeu provides neu, LocalPressFeedback provides vm.pressFeedback, LocalPcKeys provides pcKeys) {
     BoxWithConstraints(
         Modifier.fillMaxSize().background(neu.bg).windowInsetsPadding(WindowInsets.displayCutout).testTag("controller")
     ) {
@@ -156,13 +176,16 @@ fun ControllerScreen(vm: MainViewModel) {
             return@BoxWithConstraints
         }
         val rects = remember(w, h, profile.appearance, profile.placements) { LayoutEngine.resolve(w, h, profile.appearance, profile.placements) }
-        ControllerLayout(vm.input, epoch, profile, rects, interactive = true)
+        // 3.12.0: analog L2/R2 only when the setting is on AND the trigger bytes reach the PC
+        val analog = extras.analogTriggers && (store.advancedController || wifiCtl)
+        ControllerLayout(vm.input, epoch, profile, rects, interactive = true, analogTriggers = analog, controlsAlpha = ghostAlpha)
 
         // 3.7.0: one button on top; Home, connection, player, Live, Edit, Settings and Gyro are in its menu
-        MenuButton(player, hid.isConnected, Modifier.align(Alignment.TopCenter).padding(top = 6.dp)) {
+        MenuButton(player, connected, Modifier.align(Alignment.TopCenter).padding(top = 6.dp).alpha(if (faded) 0.35f else 1f)) {
             vm.input.releaseAll(); showMenu = true
         }
-        if (!hid.isConnected) {
+        if (statsOn) StatsHud(vm, wifiCtl, link, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp))
+        if (!connected) {
             Text(
                 "NOT CONNECTED - inputs are not reaching the PC",
                 color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
@@ -195,9 +218,11 @@ fun ControllerScreen(vm: MainViewModel) {
         }
         if (showOverlay) LiveOverlay(vm, Modifier.align(Alignment.Center).width(260.dp))
         if (showSettings) ControllerSettingsPanel(vm, profile, store.batterySaver, Modifier.align(Alignment.Center)) { showSettings = false }
+        if (showTouchpad) TouchpadPanel(vm, link) { showTouchpad = false; vm.releasePcKeys() }
         if (showMenu) QuickMenu(
-            statusText = hid.connectedHost?.let { "Connected: ${it.displayName}" } ?: status.text,
-            connected = hid.isConnected,
+            statusText = if (wifiCtl) wifiStatusText(link)
+                else hid.connectedHost?.let { "Connected: ${it.displayName}" } ?: status.text,
+            connected = connected,
             player = player,
             liveOn = showOverlay,
             gyroAvailable = vm.gyroAvailable,
@@ -213,9 +238,47 @@ fun ControllerScreen(vm: MainViewModel) {
             onSettings = { showMenu = false; vm.input.releaseAll(); showSettings = true },
             onGyro = { vm.setGyroEnabled(!profile.gyroAim.enabled) },
             onClose = { showMenu = false },
+            statsOn = statsOn,
+            onStats = { vm.setStatsHud(!statsOn) },
+            tiltOn = extras.tilt.enabled,
+            onTilt = if (vm.gyroAvailable) ({ vm.setTiltEnabled(!extras.tilt.enabled) }) else null,
+            onMouse = { showMenu = false; vm.input.releaseAll(); showTouchpad = true },
         )
     }
     }
+}
+
+/** 3.12.0: ghost mode waits this long after the last touch before fading. */
+private const val GHOST_DELAY_MS = 1_500L
+
+/** The Wi-Fi controller's state in words (menu header). */
+internal fun wifiStatusText(link: com.ps2gamepad.link.LinkState): String = when (link.phase) {
+    com.ps2gamepad.link.LinkPhase.CONNECTED -> "Wi-Fi: connected to ${link.pcName ?: link.pcAddress ?: "ZorinBridge"}"
+    com.ps2gamepad.link.LinkPhase.SEARCHING -> "Wi-Fi: looking for ZorinBridge…"
+    com.ps2gamepad.link.LinkPhase.OFF -> "Wi-Fi: off"
+}
+
+/**
+ * 3.12.0: a small readout in the corner while playing: how many reports per second reach the radio, the in-app
+ * delay, the Wi-Fi ping and the phone's battery.
+ */
+@Composable
+private fun StatsHud(vm: MainViewModel, wifiCtl: Boolean, link: com.ps2gamepad.link.LinkState, modifier: Modifier) {
+    val stats by vm.senderStats.collectAsStateWithLifecycle()
+    var battery by remember { mutableStateOf(vm.batteryPercent()) }
+    LaunchedEffect(Unit) { while (true) { battery = vm.batteryPercent(); delay(15_000) } }
+    val parts = buildList {
+        if (wifiCtl) add("Wi-Fi") else {
+            add("BT ${stats.reportsPerSecond}/s")
+            if (stats.avgLatencyMs >= 0) add("%.0f ms".format(stats.avgLatencyMs))
+        }
+        if (link.connected) add(if (link.pingMs >= 0) "ping ${link.pingMs} ms" else "ping …")
+        battery?.let { add("battery $it %") }
+    }
+    Text(
+        parts.joinToString("  ·  "), color = Color(0xFFB8F5C8), fontSize = 10.sp, fontFamily = FontFamily.Monospace,
+        modifier = modifier.background(Color(0xB3000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp).testTag("statsHud"),
+    )
 }
 
 /**
@@ -231,8 +294,13 @@ fun ControllerLayout(
     interactive: Boolean,
     /** User-added buttons (the layout editor passes its unsaved draft). */
     extras: List<ExtraButton> = profile.extraButtons,
+    /** 3.12.0: L2 / R2 also send an analog depth (setting on and a descriptor / link that carries it). */
+    analogTriggers: Boolean = false,
+    /** 3.12.0: ghost mode fades every control by this factor (1 = normal). */
+    controlsAlpha: Float = 1f,
 ) {
     val a = profile.appearance
+    val x = profile.extras
     val neu = LocalNeu.current
     val skin = Skins.of(neu)
     // pure black background: nothing lit but the buttons
@@ -240,9 +308,10 @@ fun ControllerLayout(
     val style = ControlStyle(
         showLabels = a.showLabels, haptics = a.haptics && interactive, faceSpacing = a.buttonSpacing, interactive = interactive,
         buttonStyle = a.buttonStyle, faceLabels = a.faceLabels,
+        hapticLevel = x.hapticLevel, pressSound = x.pressSound && interactive, turboHz = x.turboHz,
     )
     CompositionLocalProvider(LocalControlStyle provides style, LocalSkin provides skin) {
-        Box(Modifier.fillMaxSize().alpha(a.buttonOpacity)) {
+        Box(Modifier.fillMaxSize().alpha(a.buttonOpacity * controlsAlpha.coerceIn(0f, 1f))) {
             // place + per-control opacity
             fun Modifier.at(id: ControlId) = this.place(rects.getValue(id)).alpha(a.opacityOf(id))
             fun r(id: ControlId) = rects.getValue(id)
@@ -255,7 +324,8 @@ fun ControllerLayout(
                 if (a.isHidden(id)) continue // 3.8.0: hidden in this layout
                 val label = when (id) { ControlId.L2 -> skin.labelL2; ControlId.L1 -> skin.labelL1; ControlId.R2 -> skin.labelR2; else -> skin.labelR1 }
                 DigitalButton(b, input, epoch, label, a.shapeOf(id).keyShapeOr(KeyShape.ROUNDED), fs(id, 0.36f), Modifier.at(id).testTag("btn_$tag"),
-                    customLabel = a.labelOf(id))
+                    customLabel = a.labelOf(id), mode = x.modeOf(id),
+                    analogTrigger = analogTriggers && (id == ControlId.L2 || id == ControlId.R2))
             }
 
             if (!a.isHidden(ControlId.DPAD)) DpadControl(input, epoch, Modifier.at(ControlId.DPAD).testTag("dpad"))
@@ -264,7 +334,7 @@ fun ControllerLayout(
                 if (a.isHidden(id)) return@forEachIndexed
                 val b = when (id) { ControlId.TRIANGLE -> ControllerButton.TRIANGLE; ControlId.CIRCLE -> ControllerButton.CIRCLE; ControlId.CROSS -> ControllerButton.CROSS; else -> ControllerButton.SQUARE }
                 DigitalButton(b, input, epoch, b.label, a.shapeOf(id).keyShapeOr(KeyShape.CIRCLE), fs(id, 0.42f), Modifier.at(id).testTag("btn_${b.name}"),
-                    faceIndex = i, customLabel = a.labelOf(id))
+                    faceIndex = i, customLabel = a.labelOf(id), mode = x.modeOf(id))
             }
             if (!a.isHidden(ControlId.LEFT_STICK)) AnalogStick(Stick.LEFT, input, epoch, profile.left, Modifier.at(ControlId.LEFT_STICK).testTag("stick_left"))
             if (!a.isHidden(ControlId.RIGHT_STICK)) AnalogStick(Stick.RIGHT, input, epoch, profile.right, Modifier.at(ControlId.RIGHT_STICK).testTag("stick_right"))
@@ -276,7 +346,7 @@ fun ControllerLayout(
                 val label = when (id) { ControlId.L3 -> skin.labelL3; ControlId.R3 -> skin.labelR3; ControlId.SELECT -> skin.labelSelect; else -> skin.labelStart }
                 val k = if (def == KeyShape.CIRCLE) 0.3f else 0.34f
                 DigitalButton(b, input, epoch, label, a.shapeOf(id).keyShapeOr(def), fs(id, k), Modifier.at(id).testTag("btn_${b.name}"),
-                    customLabel = a.labelOf(id))
+                    customLabel = a.labelOf(id), mode = x.modeOf(id))
             }
             if (extras.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxSize()) {
                 val cw = maxWidth.value
@@ -286,6 +356,10 @@ fun ControllerLayout(
                     if (e.stickDirection != null) {
                         StickDirectionButton(e.id, e.stickDirection, input, epoch, (r.h * 0.34f).sp, Modifier.place(r).testTag("extra_${e.id}"),
                             customLabel = e.label, shape = e.shape.keyShapeOr(KeyShape.CIRCLE))
+                    } else if (e.isPcKey) {
+                        val vk = e.pcKey!!
+                        PcKeyButton(e.id, vk, epoch, e.label ?: PcKeys.nameOf(vk), (r.h * 0.32f).sp, Modifier.place(r).testTag("extra_${e.id}"),
+                            shape = e.shape.keyShapeOr(KeyShape.ROUNDED), input = input)
                     } else if (e.isCombo) {
                         val label = e.label ?: comboLabel(e, a.faceLabels)
                         ComboButton(e, input, epoch, label, (r.h * if (label.length > 6) 0.24f else 0.32f).sp, Modifier.place(r).testTag("extra_${e.id}"),
@@ -294,7 +368,7 @@ fun ControllerLayout(
                         DigitalButton(
                             e.button, input, epoch, extraLabel(e.button), e.shape.keyShapeOr(KeyShape.ROUNDED), (r.h * 0.34f).sp,
                             Modifier.place(r).testTag("extra_${e.id}"), source = "extra_${e.id}", faceIndex = faceIndexOf(e.button),
-                            customLabel = e.label,
+                            customLabel = e.label, mode = e.mode,
                         )
                     }
                 }
@@ -545,12 +619,26 @@ private fun LayoutEditor(vm: MainViewModel, profile: ControllerProfile, w: Float
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 fun change(f: (ExtraButton) -> ExtraButton) { extras = extras.map { if (it.id == selX.id) f(it) else it } }
-                Text("Added button presses: ${selX.button.label}", color = Color.White, fontSize = 11.sp)
+                Text(
+                    if (selX.isPcKey) "Added button presses the PC key ${PcKeys.nameOf(selX.pcKey!!)} (needs the PC link over Wi-Fi)"
+                    else "Added button presses: ${selX.button.label}",
+                    color = Color.White, fontSize = 11.sp,
+                )
                 for (row in ControllerButton.entries.chunked(6)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 3.dp)) {
-                        for (b in row) MapChip(b.label, b == selX.button, "map_${b.name}") { change { it.copy(button = b) } }
+                        for (b in row) MapChip(b.label, b == selX.button && !selX.isPcKey, "map_${b.name}") { change { it.copy(button = b, pcKey = null) } }
                     }
                 }
+                // 3.12.0: a PC keyboard key instead (ZorinBridge over Wi-Fi)
+                PcKeys.FOR_BUTTONS.chunked(10).forEachIndexed { rowIndex, keys ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                        if (rowIndex == 0) Text("PC key:", color = Color(0xFFB7BCCB), fontSize = 10.sp)
+                        for (vk in keys) MapChip(PcKeys.nameOf(vk), selX.pcKey == vk, "pckey_$vk", fontSize = 10.sp) {
+                            change { it.copy(pcKey = vk, mode = com.ps2gamepad.model.ButtonMode.NORMAL) }
+                        }
+                    }
+                }
+                if (!selX.isPcKey) ButtonModeRow(selX.mode) { m -> change { it.copy(mode = m) } }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Size ${(selX.scale * 100).toInt()} %", color = Color.White, fontSize = 11.sp, modifier = Modifier.width(90.dp))
                     Slider(value = selX.scale, valueRange = 0.5f..2f, modifier = Modifier.width(200.dp).testTag("extraSize"), onValueChange = { v -> change { it.copy(scale = v) } })
@@ -562,6 +650,7 @@ private fun LayoutEditor(vm: MainViewModel, profile: ControllerProfile, w: Float
             val default = when {
                 selX.stickDirection != null -> selX.stickDirection.label
                 selX.isCombo -> comboLabel(selX.copy(label = null), profile.appearance.faceLabels)
+                selX.isPcKey -> PcKeys.nameOf(selX.pcKey!!)
                 else -> extraLabel(selX.button)
             }
             val defShape = when {
@@ -585,6 +674,10 @@ private fun LayoutEditor(vm: MainViewModel, profile: ControllerProfile, w: Float
                 text = a.labelOf(sel) ?: "", placeholder = defaultLabelOf(sel, a.faceLabels), shape = a.shapeOf(sel), defaultShape = defShape,
                 onText = { vm.setControlLabel(sel, it) }, onShape = { vm.setControlShape(sel, it) },
             )
+            // 3.12.0: Normal / Turbo / Toggle (saved at once, like the text and shape)
+            Box(Modifier.padding(top = 4.dp).background(Color(0xE6000000), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 2.dp)) {
+                ButtonModeRow(profile.extras.modeOf(sel)) { vm.setButtonMode(sel, it) }
+            }
         }
         if (sel != null) {
             val scale = draft.getValue(sel).w / defaults.getValue(sel).w
@@ -674,6 +767,24 @@ private fun ButtonLookEditor(
             val chosen = (shape ?: defaultShape) == s
             MapChip("${s.icon} ${s.label}", chosen, "shape_${s.name}", fontSize = 11.sp) { onShape(if (s == defaultShape) null else s) }
         }
+    }
+}
+
+/** 3.12.0: Normal / Turbo / Toggle for the selected button. */
+@Composable
+private fun ButtonModeRow(mode: com.ps2gamepad.model.ButtonMode, onMode: (com.ps2gamepad.model.ButtonMode) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 3.dp).testTag("modeRow")) {
+        Text("Press:", color = Color.White, fontSize = 11.sp)
+        for (m in com.ps2gamepad.model.ButtonMode.entries) MapChip(m.label, mode == m, "mode_${m.name}") { onMode(m) }
+        Text(
+            when (mode) {
+                com.ps2gamepad.model.ButtonMode.NORMAL -> "held while touched"
+                com.ps2gamepad.model.ButtonMode.TURBO -> "repeats fast while held (speed: ☰ → Settings)"
+                com.ps2gamepad.model.ButtonMode.TOGGLE -> "tap = hold down, tap again = let go"
+            },
+            color = Color(0xFFB7BCCB), fontSize = 10.sp,
+        )
     }
 }
 
@@ -783,7 +894,7 @@ private fun ControllerSettingsPanel(vm: MainViewModel, profile: ControllerProfil
         Text(
             "Gives each stick diagonal its own button for emulators with Up-Left / Up-Right / Down-Left / Down-Right slots " +
                 "(e.g. 3DS): left ↖ ↗ ↙ ↘ = Button 12-15, right ↖ ↗ ↙ ↘ = Button 16-19. Your other mappings stay. " +
-                "All layouts. After switching: on the PC remove PadLink and pair again once, then Connect. " +
+                "All layouts. After switching: on the PC remove ZORIN and pair again once, then Connect. " +
                 "Then in Edit set a stick direction button to Own button.",
             color = neu.textDim, fontSize = 11.sp, modifier = Modifier.testTag("diagonalsHint"),
         )
@@ -811,6 +922,126 @@ private fun ControllerSettingsPanel(vm: MainViewModel, profile: ControllerProfil
         SmallChipButton("Reset size & opacity") {
             vm.updateAppearance { it.copy(buttonOpacity = 1f, buttonScale = 1f, stickScale = 1f) }
         }
+        ExtraSettings(vm, profile, store)
+    }
+}
+
+/** 3.12.0 settings (below the older ones, so nothing above moves). Per layout unless it says "all layouts". */
+@Composable
+private fun ExtraSettings(vm: MainViewModel, profile: ControllerProfile, store: com.ps2gamepad.model.ProfileStore) {
+    val neu = LocalNeu.current
+    val x = profile.extras
+    @Composable fun Title(t: String) = Text(t, color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    @Composable fun Hint(t: String, tag: String = "") = Text(t, color = neu.textDim, fontSize = 11.sp, modifier = if (tag.isEmpty()) Modifier else Modifier.testTag(tag))
+    @Composable fun Toggle(title: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) =
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange, modifier = Modifier.testTag(tag))
+        }
+
+    // ---- ghost mode
+    Toggle("Ghost mode", x.ghostMode, "set_ghost") { on -> vm.updateExtras { it.copy(ghostMode = on) } }
+    Hint("The buttons fade out while you play and light up again when you touch the screen. Great on small screens.")
+    if (x.ghostMode) SettingSlider("Faded opacity", x.ghostOpacity, com.ps2gamepad.model.PlayExtras.MIN_GHOST_OPACITY..0.6f, "set_ghostOpacity") { v ->
+        vm.updateExtras { it.copy(ghostOpacity = v) }
+    }
+
+    // ---- button feel
+    Title("Button feel")
+    val vibrates = profile.appearance.haptics
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        MapChip("Off", !vibrates, "haptic_OFF") { vm.updateAppearance { it.copy(haptics = false) } }
+        for (l in com.ps2gamepad.model.HapticLevel.entries) MapChip(l.label, vibrates && x.hapticLevel == l, "haptic_${l.name}") {
+            if (!vibrates) vm.updateAppearance { it.copy(haptics = true) }
+            vm.updateExtras { it.copy(hapticLevel = l) }
+        }
+    }
+    Hint("Vibration on each press. Light / Medium / Strong are made by ZORIN; Phone default is the phone's own key click.")
+    Toggle("Click sound", x.pressSound, "set_clickSound") { on -> vm.updateExtras { it.copy(pressSound = on) } }
+    Text("Turbo speed: ${x.turboHz} presses per second", color = neu.text, fontSize = 13.sp)
+    Slider(
+        value = x.turboHz.toFloat(),
+        valueRange = com.ps2gamepad.model.PlayExtras.MIN_TURBO_HZ.toFloat()..com.ps2gamepad.model.PlayExtras.MAX_TURBO_HZ.toFloat(),
+        onValueChange = { v -> vm.updateExtras { it.copy(turboHz = v.toInt()) } }, modifier = Modifier.testTag("set_turboHz"),
+    )
+    Hint("Make a button Turbo or Toggle in Edit: tap the button, then Press: Turbo / Toggle.")
+
+    // ---- analog triggers + vibration (all layouts)
+    Title("Analog L2/R2 + vibration (all layouts)")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("For PC games and emulators", color = neu.textDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        MapChip(if (store.advancedController) "ON" else "OFF", store.advancedController, "set_advanced") { vm.setAdvancedController(!store.advancedController) }
+    }
+    Hint(
+        "Adds two analog triggers (L2 = Slider, R2 = Dial: bind them in the emulator; your other mappings stay) and lets " +
+            "ZorinBridge send game rumble to the phone. After switching: on the PC remove ZORIN and pair again once, then Connect.",
+        "advancedHint",
+    )
+    Toggle("Analog trigger feel (this layout)", x.analogTriggers, "set_analogFeel") { on -> vm.updateExtras { it.copy(analogTriggers = on) } }
+    Hint(
+        if (store.advancedController || store.pcLink.wifiController) "Touch L2 / R2 near the top for a light press, lower down for a full press; slide to change it."
+        else "Needs Analog L2/R2 + vibration ON (or the controller over Wi-Fi).",
+    )
+    SettingSlider("Game vibration strength", store.rumbleStrength, 0f..1f, "set_rumble") { v -> vm.setRumbleStrength(v) }
+    Hint("Games vibrate the phone through ZorinBridge (Xbox mode). 0 % = never.")
+
+    // ---- tilt steering
+    if (vm.gyroAvailable) {
+        val t = x.tilt
+        Toggle("Tilt steering (left stick)", t.enabled, "set_tilt") { on -> vm.setTiltEnabled(on) }
+        Hint("Turn the phone like a steering wheel to steer (racing games). Touching the left stick still wins. Also in ☰ → Tilt.")
+        if (t.enabled) {
+            Text("Full lock at ${t.maxAngle.toInt()}° of tilt", color = neu.text, fontSize = 13.sp)
+            Slider(value = t.maxAngle, valueRange = 10f..60f, modifier = Modifier.testTag("set_tiltMax"),
+                onValueChange = { v -> vm.updateExtras { it.copy(tilt = it.tilt.copy(maxAngle = v)) } })
+            Text("Straight zone ±${"%.1f".format(t.deadZone)}°", color = neu.text, fontSize = 13.sp)
+            Slider(value = t.deadZone, valueRange = 0f..10f, modifier = Modifier.testTag("set_tiltDz"),
+                onValueChange = { v -> vm.updateExtras { it.copy(tilt = it.tilt.copy(deadZone = v)) } })
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MapChip("Set centre (hold the phone straight)", false, "set_tiltCentre") { vm.calibrateTiltCenter() }
+                MapChip("Invert", t.invert, "set_tiltInvert") { vm.updateExtras { it.copy(tilt = it.tilt.copy(invert = !it.tilt.invert)) } }
+            }
+        }
+    }
+
+    // ---- PC link over Wi-Fi (all layouts)
+    val link by vm.linkState.collectAsStateWithLifecycle()
+    val pl = store.pcLink
+    Toggle("PC link over Wi-Fi (all layouts)", pl.enabled, "set_pcLink") { on -> vm.updatePcLink { it.copy(enabled = on) } }
+    Hint("Connects to ZorinBridge on the PC over the same Wi-Fi: game rumble, ping, mouse & keyboard (☰ → Mouse/Keys).")
+    if (pl.enabled) {
+        Text(
+            when (link.phase) {
+                com.ps2gamepad.link.LinkPhase.CONNECTED -> "Connected to ${link.pcName ?: link.pcAddress}" + if (link.pingMs >= 0) " · ping ${link.pingMs} ms" else ""
+                com.ps2gamepad.link.LinkPhase.SEARCHING -> "Looking for ZorinBridge… Open it on the PC (same Wi-Fi) and click Allow there. " +
+                    "First time: allow ZorinBridge in the Windows firewall."
+                com.ps2gamepad.link.LinkPhase.OFF -> "Off"
+            },
+            color = if (link.connected) Palette.Good else Palette.Warn, fontSize = 12.sp, modifier = Modifier.testTag("pcLinkStatus"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Controller goes over:", color = neu.text, fontSize = 12.sp)
+            MapChip("Bluetooth", !pl.controllerOverWifi, "link_bt") { vm.updatePcLink { it.copy(controllerOverWifi = false) } }
+            MapChip("Wi-Fi", pl.controllerOverWifi, "link_wifi") { vm.updatePcLink { it.copy(controllerOverWifi = true) } }
+        }
+        Hint(
+            if (pl.controllerOverWifi) "Wi-Fi: no Bluetooth pairing needed. ZorinBridge shows the phone as an Xbox controller (PC games, and emulators that use Xbox pads)."
+            else "Bluetooth: the controller works as before; Wi-Fi only adds rumble, ping and mouse & keyboard.",
+        )
+        var address by remember(pl.pcAddress) { mutableStateOf(pl.pcAddress) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("PC address", color = neu.text, fontSize = 12.sp)
+            androidx.compose.foundation.text.BasicTextField(
+                value = address, onValueChange = { address = it.take(64) }, singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Palette.Info),
+                modifier = Modifier.weight(1f).background(Color(0xFF2A2F3A), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("pcAddressField"),
+                decorationBox = { inner -> Box { if (address.isEmpty()) Text("automatic", color = Color(0xFF7D8494), fontSize = 13.sp); inner() } },
+            )
+            if (address.trim() != pl.pcAddress) MapChip("Use", false, "pcAddressSave") { vm.updatePcLink { it.copy(pcAddress = address) } }
+        }
+        Hint("Leave empty to find the PC by itself. If it is not found, type the address ZorinBridge shows (e.g. 192.168.1.20).")
     }
 }
 

@@ -38,10 +38,14 @@ interface HidController {
     val stats: StateFlow<SenderStats>
     /** [autoConnectPlugged]: reconnect to the stack's last host after registering (false after a user Disconnect). */
     fun register(autoConnectPlugged: Boolean = true)
-    /** The controller name the PC shows ("PadLink Gamepad", "PadLink Gamepad P2"); used at the next register. */
+    /** The controller name the PC shows ("ZORIN Gamepad", "ZORIN Gamepad P2"); used at the next register. */
     fun setControllerName(name: String) {}
     /** 3.9.0: register with the diagonal-buttons descriptor (20 buttons) at the next register. */
     fun setExtendedReports(on: Boolean) {}
+    /** 3.12.0: register with analog triggers + the rumble output report at the next register. */
+    fun setAdvancedReports(on: Boolean) {}
+    /** 3.12.0: called with (strong, weak) 0..255 when ZorinBridge sends game rumble (any thread). */
+    fun setRumbleListener(listener: ((strong: Int, weak: Int) -> Unit)?) {}
     fun unregister()
     fun connect(address: String)
     fun disconnect()
@@ -181,6 +185,22 @@ class HidDeviceManager(
     @Volatile private var registeredExtended = false
     override fun setExtendedReports(on: Boolean) { wantExtended = on }
 
+    @Volatile private var wantAdvanced = false
+    /** 3.12.0: the registered descriptor has analog triggers + the rumble output report. */
+    @Volatile private var registeredAdvanced = false
+    override fun setAdvancedReports(on: Boolean) { wantAdvanced = on }
+
+    @Volatile private var rumbleListener: ((Int, Int) -> Unit)? = null
+    override fun setRumbleListener(listener: ((strong: Int, weak: Int) -> Unit)?) { rumbleListener = listener }
+
+    /** A rumble output report from the host (only with the advanced descriptor). True when it was one. */
+    private fun handleRumble(reportId: Int, data: ByteArray?): Boolean {
+        if (!registeredAdvanced) return false
+        val (strong, weak) = HidReportManager.parseRumble(reportId, data) ?: return false
+        runCatching { rumbleListener?.invoke(strong, weak) }
+        return true
+    }
+
     override fun register(autoConnectPlugged: Boolean) {
         this.autoConnectPlugged = autoConnectPlugged
         runOnCallbackThread {
@@ -206,11 +226,13 @@ class HidDeviceManager(
             HidDescriptor.SDP_DESCRIPTION,
             HidDescriptor.SDP_PROVIDER,
             (BluetoothHidDevice.SUBCLASS1_NONE.toInt() or BluetoothHidDevice.SUBCLASS2_GAMEPAD.toInt()).toByte(),
-            HidDescriptor.descriptor(wantExtended),
+            HidDescriptor.descriptor(wantExtended, wantAdvanced),
         )
         registeredExtended = wantExtended
-        lastReport = HidReportManager.fit(lastReport, registeredExtended)
-        log("Registering with gamepad descriptor as \"$controllerName\"" + if (wantExtended) " (with 8 diagonal buttons)" else "")
+        registeredAdvanced = wantAdvanced
+        lastReport = HidReportManager.fit(lastReport, registeredExtended, registeredAdvanced)
+        log("Registering with gamepad descriptor as \"$controllerName\"" + (if (wantExtended) " (with 8 diagonal buttons)" else "") +
+            if (wantAdvanced) " (with analog L2/R2 + vibration)" else "")
         dispatch(HidEvent.RegisterRequested)
         val ok = try {
             hid.registerApp(sdp, null, null, callbackExecutor, HidDeviceCallback(listener))
@@ -331,7 +353,9 @@ class HidDeviceManager(
                 BluetoothProfile.STATE_CONNECTED -> {
                     connectedDevice = device
                     // Start the host from a known neutral baseline.
-                    lock.withLock { queue.clear(); queue.offer(PendingReport(HidReportManager.NEUTRAL_REPORT, SystemClock.uptimeMillis())); hasWork.signal() }
+                    // in the registered descriptor's length (diagonal / trigger bytes included)
+                    val neutral = HidReportManager.fit(HidReportManager.NEUTRAL_REPORT, registeredExtended, registeredAdvanced)
+                    lock.withLock { queue.clear(); queue.offer(PendingReport(neutral, SystemClock.uptimeMillis())); hasWork.signal() }
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> if (connectedDevice == null || connectedDevice?.address == device.address) clearConnection()
             }
@@ -352,6 +376,10 @@ class HidDeviceManager(
         }
 
         override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray?) {
+            if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && handleRumble(id.toInt(), data)) {
+                try { hidDevice?.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS) } catch (_: SecurityException) {}
+                return
+            }
             log("Host SET_REPORT(type=$type id=$id) - not supported (no output reports in this descriptor)")
             try { hidDevice?.reportError(device, BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ) } catch (_: SecurityException) {}
         }
@@ -361,6 +389,7 @@ class HidDeviceManager(
         }
 
         override fun onInterruptData(device: BluetoothDevice, reportId: Byte, data: ByteArray?) {
+            if (handleRumble(reportId.toInt(), data)) return // game rumble from ZorinBridge (frequent: not logged)
             log("Host interrupt data id=$reportId len=${data?.size ?: 0} (ignored)")
         }
 
@@ -375,7 +404,7 @@ class HidDeviceManager(
 
     override fun sendReport(report: ByteArray, eventUptimeMs: Long): Boolean {
         // always in the registered descriptor's length (the setting may change before re-pairing)
-        val fitted = HidReportManager.fit(report, registeredExtended)
+        val fitted = HidReportManager.fit(report, registeredExtended, registeredAdvanced)
         lock.withLock {
             lastReport = fitted
             if (connectedDevice == null || hidDevice == null) return false

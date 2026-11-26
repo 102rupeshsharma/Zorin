@@ -1,11 +1,11 @@
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 
-namespace PadLinkBridge;
+namespace ZorinBridge;
 
 /// <summary>
 /// One screen, one big status and one button:
-///   XBOX MODE ON / WAITING FOR PADLINK / OFF / DRIVER NEEDED     [Stop] or [Start]
-/// Closing the window stops Xbox mode (PadLink is a normal controller again).
+///   XBOX MODE ON / WAITING FOR ZORIN / OFF / DRIVER NEEDED     [Stop] or [Start]
+/// Closing the window stops Xbox mode (ZORIN is a normal controller again).
 /// </summary>
 public sealed class MainForm : Form
 {
@@ -14,6 +14,13 @@ public sealed class MainForm : Form
     private readonly Label _dot = new(), _title = new(), _detail = new(), _live = new(), _driverText = new(), _hiddenText = new();
     private readonly Button _startStop = new(), _test = new(), _installDriver = new(), _unhide = new();
     private readonly Panel _driverCard = new(), _hiddenCard = new();
+    // 3.12.0 Wi-Fi link
+    private readonly Panel _wifiCard = new();
+    private readonly Label _wifiText = new();
+    private readonly Button _allow = new(), _block = new();
+    private string? _askingFor;
+    private List<string> _ips = [];
+    private long _ipsAt = long.MinValue / 2;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 150 };
     private (XboxModeState, int)? _shown;
 
@@ -26,15 +33,15 @@ public sealed class MainForm : Form
         _app = app;
         AutoScaleDimensions = new SizeF(96f, 96f); // layout in 96-DPI pixels, scaled to the screen
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = "PadLink Bridge";
+        Text = "ZorinBridge";
         BackColor = Bg; ForeColor = Txt;
         Font = new Font("Segoe UI", 10f);
         FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
-        ClientSize = new Size(520, 572);
+        ClientSize = new Size(520, 648);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = App.MakeIcon(Accent);
 
-        Controls.Add(new Label { Text = "PadLink Bridge", Font = new Font("Segoe UI", 18f, FontStyle.Bold), AutoSize = true, Location = new Point(20, 14) });
+        Controls.Add(new Label { Text = "ZorinBridge", Font = new Font("Segoe UI", 18f, FontStyle.Bold), AutoSize = true, Location = new Point(20, 14) });
         Controls.Add(new Label { Text = "Xbox controller mode for PC games and ports", ForeColor = Dim, AutoSize = true, Location = new Point(22, 52) });
 
         // big status
@@ -58,22 +65,31 @@ public sealed class MainForm : Form
         _driverCard.Controls.AddRange([_driverText, _installDriver]);
         Controls.Add(_driverCard);
 
-        // only when an older version hid PadLink with HidHide: undo it, or the normal controller would not work
+        // only when an older version hid ZORIN with HidHide: undo it, or the normal controller would not work
         _hiddenCard.SetBounds(20, 378, 480, 70); _hiddenCard.BackColor = Card;
         _hiddenText.SetBounds(14, 8, 320, 54); _hiddenText.Font = new Font("Segoe UI", 9.5f); _hiddenText.ForeColor = Warn;
-        _hiddenText.Text = "An older version hid PadLink from games. Click Show PadLink so it works as a normal controller again.";
-        Btn(_unhide, "Show PadLink", new Rectangle(344, 17, 124, 36), Accent, Unhide);
+        _hiddenText.Text = "An older version hid ZORIN from games. Click Show ZORIN so it works as a normal controller again.";
+        Btn(_unhide, "Show ZORIN", new Rectangle(344, 17, 124, 36), Accent, Unhide);
         _hiddenCard.Controls.AddRange([_hiddenText, _unhide]);
         Controls.Add(_hiddenCard);
+
+        // 3.12.0: the Wi-Fi link (address to type on the phone, connected phones, "allow this phone?")
+        _wifiCard.SetBounds(20, 458, 480, 76); _wifiCard.BackColor = Card;
+        _wifiText.SetBounds(14, 6, 300, 66); _wifiText.Font = new Font("Segoe UI", 9f); _wifiText.ForeColor = Dim;
+        Btn(_allow, "Allow", new Rectangle(322, 20, 70, 36), Accent, () => { Answer(true); return Task.CompletedTask; });
+        Btn(_block, "Block", new Rectangle(398, 20, 70, 36), Stop, () => { Answer(false); return Task.CompletedTask; });
+        _wifiCard.Controls.AddRange([_wifiText, _allow, _block]);
+        Controls.Add(_wifiCard);
 
         Controls.Add(new Label
         {
             Text = "How to use\n" +
-                   "•  PC games / ports: open PadLink Bridge, then Connect on the phone.\n" +
+                   "•  PC games / ports: open ZorinBridge, then Connect on the phone.\n" +
                    "•  Done playing: close this window. Xbox mode stops.\n" +
-                   "•  PCSX2 / emulators: keep PadLink Bridge closed (normal controller).\n" +
-                   "•  Two players: connect both phones (second phone = P2 in the app).",
-            ForeColor = Dim, Font = new Font("Segoe UI", 9f), Location = new Point(20, 460), Size = new Size(480, 104),
+                   "•  PCSX2 / emulators: keep ZorinBridge closed (normal controller).\n" +
+                   "•  Two players: connect both phones (second phone = P2 in the app).\n" +
+                   "•  Wi-Fi (rumble, mouse & keyboard, or the controller itself): phone ☰ → Settings → PC link over Wi-Fi.",
+            ForeColor = Dim, Font = new Font("Segoe UI", 9f), Location = new Point(20, 540), Size = new Size(480, 104),
         });
 
         _app.Mode.Changed += () => { try { BeginInvoke(Refresh2); } catch { /* window closing */ } };
@@ -91,7 +107,7 @@ public sealed class MainForm : Form
         {
             b.Enabled = false;
             try { await action(); }
-            catch (Exception e) { MessageBox.Show(b.FindForm(), "Something went wrong:\n\n" + e.Message + "\n\nPlease try again.", "PadLink Bridge", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception e) { MessageBox.Show(b.FindForm(), "Something went wrong:\n\n" + e.Message + "\n\nPlease try again.", "ZorinBridge", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             finally { b.Enabled = true; }
         };
     }
@@ -113,20 +129,20 @@ public sealed class MainForm : Form
                 XboxModeState.On => (Good, $"XBOX MODE ON · {players.Count} PLAYERS",
                     $"{players.Count} phones connected: games see {players.Count} Xbox controllers.\nStart your game.\nDone playing? Close this window or click Stop.",
                     "■  Stop Xbox mode", Stop),
-                XboxModeState.WaitingForPadLink => (Warn, "WAITING FOR PADLINK",
-                    "Phone: PadLink → Connect → Open Controller.\nThe Xbox controller appears when the phone connects.\nTwo players? Connect the second phone too (P2).",
+                XboxModeState.WaitingForZorin => (Warn, "WAITING FOR ZORIN",
+                    "Phone: ZORIN → Connect → Open Controller.\nThe Xbox controller appears when the phone connects.\nTwo players? Connect the second phone too (P2).",
                     "■  Stop Xbox mode", Stop),
                 XboxModeState.DriverMissing => (Warn, "DRIVER NEEDED",
                     "Xbox mode needs one free driver (ViGEmBus), installed once.\nClick Install driver below.",
                     "▶  Start Xbox mode", Accent),
                 _ => (Off, "XBOX MODE OFF",
-                    "PadLink works as a normal controller (PCSX2, emulators).\nClick Start for PC games that need an Xbox controller.",
+                    "ZORIN works as a normal controller (PCSX2, emulators).\nClick Start for PC games that need an Xbox controller.",
                     "▶  Start Xbox mode", Accent),
             };
             _dot.ForeColor = color; _title.ForeColor = color; _title.Text = title; _detail.Text = detail;
             _startStop.Text = button; _startStop.BackColor = buttonColor;
             Icon = App.MakeIcon(color == Off ? Accent : color);
-            Text = state == XboxModeState.On ? $"PadLink Bridge: Xbox mode ON ({players.Count} player{(players.Count == 1 ? "" : "s")})" : "PadLink Bridge";
+            Text = state == XboxModeState.On ? $"ZorinBridge: Xbox mode ON ({players.Count} player{(players.Count == 1 ? "" : "s")})" : "ZorinBridge";
         }
 
         _live.Text = state == XboxModeState.On ? string.Join("\n", players.Select(PlayerLine)) : "";
@@ -137,6 +153,53 @@ public sealed class MainForm : Form
         else if (driverMissing) { _driverText.Text = "One-time setup: install the Xbox controller driver (ViGEmBus, free, about 6 MB)."; _driverText.ForeColor = Warn; }
         _test.Visible = !driverMissing;
         _hiddenCard.Visible = !driverMissing && _app.Settings.HideOriginal && _app.Settings.HiddenInstanceId != null;
+        RefreshWifi();
+    }
+
+    /// <summary>3.12.0: the Wi-Fi card. A phone asking to connect is shown first, with Allow / Block.</summary>
+    private void RefreshWifi()
+    {
+        var link = _app.Link;
+        var pending = link?.Sessions.Pending ?? [];
+        _askingFor = pending.Count > 0 ? pending[0].Address : null;
+        _allow.Visible = _block.Visible = _askingFor != null;
+        string text;
+        if (_askingFor != null)
+        {
+            text = $"Wi-Fi: \"{pending[0].Name}\" at {_askingFor} wants to connect (controller, mouse, keyboard).\n" +
+                   "Allow it only if it is your phone.";
+            _wifiText.ForeColor = Warn;
+        }
+        else if (!_app.Mode.IsRunning)
+        {
+            text = "Wi-Fi link: starts with Xbox mode.";
+            _wifiText.ForeColor = Dim;
+        }
+        else if (link == null)
+        {
+            text = $"Wi-Fi link off: {_app.LinkError ?? "not started"}.";
+            _wifiText.ForeColor = Warn;
+        }
+        else
+        {
+            if (Environment.TickCount64 - _ipsAt > 5_000) { _ips = UdpLinkServer.LocalAddresses(); _ipsAt = Environment.TickCount64; }
+            var ips = _ips;
+            var phones = link.Sessions.Sessions;
+            text = "Wi-Fi link: on · this PC: " + (ips.Count > 0 ? string.Join(", ", ips.Take(2)) : "no network") +
+                   (phones.Count == 0
+                       ? "\nNo phone over Wi-Fi. If the phone does not find this PC, allow ZorinBridge in the Windows firewall (private networks)."
+                       : "\n" + string.Join("\n", phones.Take(3).Select(p => $"P{p.Player} {p.Address}: " + (p.Controller ? "controller over Wi-Fi" : "rumble, mouse & keyboard"))));
+            _wifiText.ForeColor = phones.Count > 0 ? Good : Dim;
+        }
+        if (_wifiText.Text != text) _wifiText.Text = text;
+        _wifiText.Width = _askingFor != null ? 300 : 452;
+    }
+
+    private void Answer(bool allow)
+    {
+        if (_askingFor == null) return;
+        _app.AnswerPhone(_askingFor, allow);
+        RefreshWifi();
     }
 
     /// <summary>"P1 ● Xbox 1  Pressed: A, LB  LT RT  L 0,0  R 0,0" (one line per connected phone).</summary>
@@ -154,7 +217,7 @@ public sealed class MainForm : Form
     {
         if (_app.Mode.IsRunning) _app.Mode.Stop();
         else if (!_app.Mode.Start())
-            MessageBox.Show(this, "Install the Xbox controller driver first (Install driver, below).", "PadLink Bridge");
+            MessageBox.Show(this, "Install the Xbox controller driver first (Install driver, below).", "ZorinBridge");
         Refresh2();
     }
 
@@ -163,13 +226,13 @@ public sealed class MainForm : Form
         var r = await Drivers.DownloadAndRun(DriverInstaller.ViGEmBus, new Progress<string>(m => { _driverText.Text = m; _driverText.ForeColor = Warn; }));
         if (_app.Mode.Start()) { Refresh2(); return; }
         if (r.Ok)
-            MessageBox.Show(this, "The driver is installed. Restart the PC once, then open PadLink Bridge again.", "PadLink Bridge");
+            MessageBox.Show(this, "The driver is installed. Restart the PC once, then open ZorinBridge again.", "ZorinBridge");
         else
         {
             var answer = MessageBox.Show(this,
                 $"{r.Message}\n\nThis is usually a short internet or GitHub problem: try again in a minute.\n\n" +
                 $"Or click Yes to open the official ViGEmBus download page, download \"{DriverInstaller.ViGEmBus.FileName}\" and run it yourself.",
-                "PadLink Bridge", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                "ZorinBridge", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
             if (answer == DialogResult.Yes) Drivers.OpenPage(DriverInstaller.ViGEmBus.ReleasePage);
         }
         Refresh2();
@@ -190,7 +253,7 @@ public sealed class MainForm : Form
         var result = SelfTest.VirtualControllerCheck();
         MessageBox.Show(this, result.Ok
             ? "Test passed ✓\n\nWindows sees an Xbox controller and the A button reached it. Games will work the same way."
-            : "Test failed:\n\n" + result.Message, "PadLink Bridge test", MessageBoxButtons.OK, result.Ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            : "Test failed:\n\n" + result.Message, "ZorinBridge test", MessageBoxButtons.OK, result.Ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

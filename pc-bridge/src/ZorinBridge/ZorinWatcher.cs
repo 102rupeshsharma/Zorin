@@ -1,16 +1,16 @@
 using HidSharp;
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 
-namespace PadLinkBridge;
+namespace ZorinBridge;
 
 /// <summary>
-/// Finds every PadLink phone among the PC's HID devices and reads each one on its own background
+/// Finds every ZORIN phone among the PC's HID devices and reads each one on its own background
 /// thread (two players = two threads, so one phone can never slow down the other). Rescans when
 /// Windows reports a device change and every 2 s (Bluetooth devices do not always raise a change
 /// event). When a phone's read fails (disconnected), only that player's controller is released and
 /// unplugged; the watcher keeps looking for it.
 /// </summary>
-public sealed class PadLinkWatcher : IDisposable
+public sealed class ZorinWatcher : IDisposable
 {
     private const uint GamepadUsage = 0x00010005; // Generic Desktop / Game Pad
     private readonly PadHub _hub;
@@ -20,7 +20,7 @@ public sealed class PadLinkWatcher : IDisposable
     private readonly EventHandler<DeviceListChangedEventArgs> _onChange;
     private volatile bool _disposed;
 
-    public PadLinkWatcher(PadHub hub)
+    public ZorinWatcher(PadHub hub)
     {
         _hub = hub;
         _onChange = (_, _) => Scan();
@@ -71,20 +71,35 @@ public sealed class PadLinkWatcher : IDisposable
                 _open[pick.DevicePath] = s;
             }
             s.ReadTimeout = Timeout.Infinite;
-            if (!_hub.OnDeviceFound(pick.DevicePath, pick.ProductName ?? "PadLink"))
+            // 3.12.0: a phone with "Analog L2/R2 + vibration" accepts rumble as output report 2
+            Action<byte, byte>? rumble = null;
+            var outLen = 0;
+            try { outLen = dev.GetMaxOutputReportLength(); } catch { }
+            if (outLen >= ZorinReport.RumbleReportLength)
+            {
+                s.WriteTimeout = 250;
+                var writeLock = new object();
+                rumble = (large, small) =>
+                {
+                    var buf = new byte[outLen];
+                    buf[0] = ZorinReport.RumbleReportId; buf[1] = large; buf[2] = small;
+                    lock (writeLock) { try { s.Write(buf); } catch { /* phone gone or busy: the next update follows */ } }
+                };
+            }
+            if (!_hub.OnDeviceFound(pick.DevicePath, pick.ProductName ?? "ZORIN", rumble))
             {
                 lock (_lock) _open.Remove(pick.DevicePath);
                 s.Dispose();
                 continue;
             }
             var path = pick.DevicePath;
-            new Thread(() => ReadLoop(path, s)) { IsBackground = true, Name = "padlink-read", Priority = ThreadPriority.AboveNormal }.Start();
+            new Thread(() => ReadLoop(path, s)) { IsBackground = true, Name = "zorin-read", Priority = ThreadPriority.AboveNormal }.Start();
         }
     }
 
     private void ReadLoop(string path, HidStream s)
     {
-        var buf = new byte[Math.Max(64, PadLinkReport.LengthWithId)];
+        var buf = new byte[Math.Max(64, ZorinReport.LengthWithIdAll)];
         try
         {
             while (!_disposed)

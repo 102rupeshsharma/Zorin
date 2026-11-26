@@ -88,6 +88,9 @@ data class GamepadState(
     val rightY: Int = 0,
     /** 3.9.0: the 8 diagonal buttons (bit 0 = left ↖ … bit 7 = right ↘); only sent in the extended report. */
     val diagonals: Int = 0,
+    /** 3.12.0: analog L2 / R2, 0 (released) .. 255 (fully pressed); only sent in the advanced report. */
+    val leftTrigger: Int = 0,
+    val rightTrigger: Int = 0,
 ) {
     fun isPressed(button: ControllerButton): Boolean = (buttons and button.mask) != 0
 
@@ -106,6 +109,8 @@ data class GamepadState(
         const val AXIS_MIN = -127
         const val AXIS_MAX = 127
         val NEUTRAL = GamepadState()
+        const val TRIGGER_MAX = 255
         fun clampAxis(v: Int): Int = v.coerceIn(AXIS_MIN, AXIS_MAX)
+        fun clampTrigger(v: Int): Int = v.coerceIn(0, TRIGGER_MAX)
     }
 }

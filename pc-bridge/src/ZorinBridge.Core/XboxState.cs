@@ -1,4 +1,4 @@
-namespace PadLinkBridge.Core;
+namespace ZorinBridge.Core;
 
 /// <summary>Xbox 360 controller buttons (same bit values as XInput's XINPUT_GAMEPAD_*).</summary>
 [Flags]
@@ -21,22 +21,22 @@ public readonly record struct XboxState(
 }
 
 /// <summary>
-/// PadLink → Xbox 360 controller. Positions match the face buttons: Cross/A bottom, Circle/B right,
-/// Square/X left, Triangle/Y top. L2/R2 are digital on PadLink, so they become fully pressed triggers.
-/// Stick Y is flipped: PadLink (HID) uses + = down, XInput uses + = up.
+/// ZORIN → Xbox 360 controller. Positions match the face buttons: Cross/A bottom, Circle/B right,
+/// Square/X left, Triangle/Y top. L2/R2 become fully pressed triggers, or (3.12.0) the analog depth the phone sends.
+/// Stick Y is flipped: ZORIN (HID) uses + = down, XInput uses + = up.
 /// </summary>
 public static class XboxMapper
 {
-    private static readonly (PadLinkButton From, XboxButtons To)[] ButtonMap =
+    private static readonly (ZorinButton From, XboxButtons To)[] ButtonMap =
     {
-        (PadLinkButton.Cross, XboxButtons.A), (PadLinkButton.Circle, XboxButtons.B),
-        (PadLinkButton.Square, XboxButtons.X), (PadLinkButton.Triangle, XboxButtons.Y),
-        (PadLinkButton.L1, XboxButtons.LeftShoulder), (PadLinkButton.R1, XboxButtons.RightShoulder),
-        (PadLinkButton.Select, XboxButtons.Back), (PadLinkButton.Start, XboxButtons.Start),
-        (PadLinkButton.L3, XboxButtons.LeftThumb), (PadLinkButton.R3, XboxButtons.RightThumb),
+        (ZorinButton.Cross, XboxButtons.A), (ZorinButton.Circle, XboxButtons.B),
+        (ZorinButton.Square, XboxButtons.X), (ZorinButton.Triangle, XboxButtons.Y),
+        (ZorinButton.L1, XboxButtons.LeftShoulder), (ZorinButton.R1, XboxButtons.RightShoulder),
+        (ZorinButton.Select, XboxButtons.Back), (ZorinButton.Start, XboxButtons.Start),
+        (ZorinButton.L3, XboxButtons.LeftThumb), (ZorinButton.R3, XboxButtons.RightThumb),
     };
 
-    public static XboxState Map(PadLinkReport r)
+    public static XboxState Map(ZorinReport r)
     {
         var b = XboxButtons.None;
         foreach (var (from, to) in ButtonMap) if (r.IsPressed(from)) b |= to;
@@ -46,13 +46,21 @@ public static class XboxMapper
         var (rx, ry) = Diagonal((r.Diagonals >> 4) & 0x0F) ?? (r.RightX, r.RightY);
         return new XboxState(
             b,
-            LeftTrigger: r.IsPressed(PadLinkButton.L2) ? (byte)255 : (byte)0,
-            RightTrigger: r.IsPressed(PadLinkButton.R2) ? (byte)255 : (byte)0,
+            // 3.12.0: the analog depth when the phone sends one; the digital L2/R2 is always a full press
+            LeftTrigger: Trigger(r.IsPressed(ZorinButton.L2), r.LeftTrigger),
+            RightTrigger: Trigger(r.IsPressed(ZorinButton.R2), r.RightTrigger),
             LeftX: Axis(lx), LeftY: Axis(-ly),
             RightX: Axis(rx), RightY: Axis(-ry));
     }
 
-    /// <summary>Four diagonal bits (↖ ↗ ↙ ↘) → stick x/y in PadLink terms (y positive = down); null when none is held.</summary>
+    /// <summary>
+    /// Digital button and analog depth 0..255 → Xbox trigger 0..255. The phone presses the digital L2/R2 too while an
+    /// analog trigger is touched (for emulator bindings), so a depth above 0 wins; without one the button is a full press.
+    /// </summary>
+    public static byte Trigger(bool pressed, int analog) =>
+        analog > 0 ? (byte)Math.Clamp(analog, 0, 255) : pressed ? (byte)255 : (byte)0;
+
+    /// <summary>Four diagonal bits (↖ ↗ ↙ ↘) → stick x/y in ZORIN terms (y positive = down); null when none is held.</summary>
     public static (int X, int Y)? Diagonal(int bits)
     {
         if ((bits & 0x0F) == 0) return null;

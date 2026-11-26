@@ -91,9 +91,9 @@ fun SimpleHomeScreen(vm: MainViewModel, actions: AppActions) {
                         Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
                             .background(Brush.linearGradient(listOf(Color(0xFF4C6FFF), Color(0xFF8E5CFF)))),
                         contentAlignment = Alignment.Center,
-                    ) { Text("PL", color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp) }
+                    ) { Text("Z", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp) }
                     Column {
-                        Text("PadLink", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("ZORIN", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Text("Phone controller for emulators & PC games", color = Palette.TextDim, fontSize = 12.sp)
                     }
                 }
@@ -184,7 +184,7 @@ fun SimpleHomeScreen(vm: MainViewModel, actions: AppActions) {
     }
 }
 
-/** Two phones on one PC: each phone picks its player (P1 keeps the old names, P2 is "PadLink P2"). */
+/** Two phones on one PC: each phone picks its player (P1 keeps the old names, P2 is "ZORIN P2"). */
 @Composable
 private fun PlayerPicker(player: Int, enabled: Boolean, onPick: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("playerPicker")) {

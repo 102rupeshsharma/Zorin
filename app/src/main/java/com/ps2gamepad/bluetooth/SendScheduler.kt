@@ -82,7 +82,8 @@ class SendScheduler(
         return axesCentred(r) && !axesCentred(prev)
     }
 
-    private fun axesCentred(r: ByteArray) = r[2].toInt() == 0 && r[3].toInt() == 0 && r[4].toInt() == 0 && r[5].toInt() == 0
+    /** Sticks centred (and, with 3.12.0 analog triggers, both triggers released): a "stop". */
+    private fun axesCentred(r: ByteArray) = HidReportManager.analogCentred(r)
 
     companion object {
         const val FAST_MS = 4L

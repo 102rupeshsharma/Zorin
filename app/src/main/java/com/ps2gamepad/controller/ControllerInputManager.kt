@@ -73,6 +73,25 @@ class ControllerInputManager(
     /** 3.9.0: send the extended report (diagonal byte) - set from the "Diagonal buttons" setting. */
     @Volatile var extendedReports: Boolean = false
 
+    /** 3.12.0: send the advanced report (two analog trigger bytes) - analog L2/R2 setting or the Wi-Fi controller. */
+    @Volatile var advancedReports: Boolean = false
+
+    /** 3.12.0: analog trigger depth (0..255) held by each control, for L2 and R2. The deepest one counts. */
+    private val triggerHolders = mapOf(ControllerButton.L2 to HashMap<String, Int>(), ControllerButton.R2 to HashMap<String, Int>())
+
+    /**
+     * 3.12.0: analog L2 / R2 pressed to [value] (0..255) by [source], or released (null). Only the analog trigger
+     * changes; the digital L2 / R2 button is pressed separately (so bindings to the button keep working).
+     */
+    fun setTriggerFrom(source: String, button: ControllerButton, value: Int?, eventUptimeMs: Long = clock()) {
+        val m = triggerHolders[button] ?: return
+        synchronized(lock) {
+            if (value == null) m.remove(source) else m[source] = GamepadState.clampTrigger(value)
+            val v = m.values.maxOrNull() ?: 0
+            mutate(eventUptimeMs) { if (button == ControllerButton.L2) it.copy(leftTrigger = v) else it.copy(rightTrigger = v) }
+        }
+    }
+
     /** Which controls hold each diagonal button (index 0-7). */
     private val diagonalHolders = HashMap<Int, MutableSet<String>>()
 
@@ -252,8 +271,19 @@ class ControllerInputManager(
         }
     }
 
+    /** 3.12.0: tilt steering output for the left stick; the thumb wins while it is on the stick. */
+    private var tiltLeft = StickVector.ZERO
+
+    /** Tilt steering output for the left stick (any thread). */
+    fun setTiltStick(vector: StickVector, eventUptimeMs: Long = clock()) {
+        synchronized(lock) { tiltLeft = vector; applyLeft(eventUptimeMs) }
+    }
+
     private fun applyLeft(t: Long) {
-        val v = stickPushes.getValue(Stick.LEFT).values.lastOrNull() ?: touchLeft
+        val v = stickPushes.getValue(Stick.LEFT).values.lastOrNull()
+            ?: if (touchLeft != StickVector.ZERO || tiltLeft == StickVector.ZERO) touchLeft
+            else if (mappingActive) StickVector.ZERO // mapping: the tilt must not produce codes by itself
+            else tiltLeft
         applyStickVector(Stick.LEFT, v, t)
     }
 
@@ -282,6 +312,8 @@ class ControllerInputManager(
             touchRight = StickVector.ZERO
             gyroRight = StickVector.ZERO
             touchLeft = StickVector.ZERO
+            tiltLeft = StickVector.ZERO
+            triggerHolders.values.forEach { it.clear() }
             stickPushes.values.forEach { it.clear() }
             _activePointers.value = 0
             _state.value = GamepadState.NEUTRAL
@@ -305,7 +337,7 @@ class ControllerInputManager(
     /** One shared background timer for the Mapping mode ramp (daemon: never keeps the app alive). */
     private object DefaultDelay {
         private val exec = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "padlink-mapping-ramp").apply { isDaemon = true }
+            Thread(r, "zorin-mapping-ramp").apply { isDaemon = true }
         }
         fun run(ms: Long, task: () -> Unit) { exec.schedule(task, ms, java.util.concurrent.TimeUnit.MILLISECONDS) }
     }
@@ -322,6 +354,7 @@ class ControllerInputManager(
     private fun shouldSend(prev: GamepadState?, next: GamepadState): Boolean {
         if (prev == null) return true
         if (prev.buttons != next.buttons || prev.dpad.hat != next.dpad.hat || prev.diagonals != next.diagonals) return true
+        if (prev.leftTrigger != next.leftTrigger || prev.rightTrigger != next.rightTrigger) return true
         return StickMath.axisChangedSignificantly(prev.leftX, next.leftX, axisThreshold) ||
             StickMath.axisChangedSignificantly(prev.leftY, next.leftY, axisThreshold) ||
             StickMath.axisChangedSignificantly(prev.rightX, next.rightX, axisThreshold) ||
@@ -330,7 +363,7 @@ class ControllerInputManager(
 
     private fun trySend(state: GamepadState, eventUptimeMs: Long) {
         val t0 = System.nanoTime()
-        val report = HidReportManager.encode(state, extendedReports)
+        val report = HidReportManager.encode(state, extendedReports, advancedReports)
         val accepted = sink.send(report, eventUptimeMs)
         if (accepted) timing.record(System.nanoTime() - t0)
         if (accepted) {

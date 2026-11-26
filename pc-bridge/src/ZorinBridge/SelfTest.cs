@@ -1,7 +1,7 @@
 using System.Text;
-using PadLinkBridge.Core;
+using ZorinBridge.Core;
 
-namespace PadLinkBridge;
+namespace ZorinBridge;
 
 /// <summary>Checks that run on the real PC (no phone needed): the "Test" button and <c>--selftest</c>.</summary>
 public static class SelfTest
@@ -22,7 +22,7 @@ public static class SelfTest
 
             var before = XInput.Connected().Select(c => c.Slot).ToHashSet();
             pad.Connect();
-            var pressA = XboxMapper.Map(new PadLinkReport(1 << (int)(PadLinkButton.Cross - 1), PadLinkReport.HatReleased, 0, 0, 0, 0));
+            var pressA = XboxMapper.Map(new ZorinReport(1 << (int)(ZorinButton.Cross - 1), ZorinReport.HatReleased, 0, 0, 0, 0));
             for (var i = 0; i < 40; i++) // up to 2 s for Windows to see the new controller
             {
                 pad.Submit(pressA);
@@ -52,10 +52,10 @@ public static class SelfTest
         {
             var before = XInput.Connected().Select(c => c.Slot).ToHashSet();
             var hub = new PadHub(() => { var p = new ViGEmPad(); pads.Add(p); return p; });
-            hub.OnDeviceFound("player1", "PadLink Gamepad");
-            hub.OnDeviceFound("player2", "PadLink Gamepad P2");
-            var a = new PadLinkReport(1 << ((int)PadLinkButton.Cross - 1), PadLinkReport.HatReleased, 0, 0, 0, 0).ToBytes();
-            var b = new PadLinkReport(1 << ((int)PadLinkButton.Circle - 1), PadLinkReport.HatReleased, 0, 0, 0, 0).ToBytes();
+            hub.OnDeviceFound("player1", "ZORIN Gamepad");
+            hub.OnDeviceFound("player2", "ZORIN Gamepad P2");
+            var a = new ZorinReport(1 << ((int)ZorinButton.Cross - 1), ZorinReport.HatReleased, 0, 0, 0, 0).ToBytes();
+            var b = new ZorinReport(1 << ((int)ZorinButton.Circle - 1), ZorinReport.HatReleased, 0, 0, 0, 0).ToBytes();
             for (var i = 0; i < 40; i++)
             {
                 hub.OnReport("player1", a);
@@ -81,7 +81,7 @@ public static class SelfTest
         finally { foreach (var p in pads) { try { p.Dispose(); } catch { } } } // no-op for pads CloseAll already freed
     }
 
-    /// <summary><c>PadLinkBridge.exe --selftest out.txt</c>: a report of everything that can be checked without the phone.</summary>
+    /// <summary><c>ZorinBridge.exe --selftest out.txt</c>: a report of everything that can be checked without the phone.</summary>
     public static int RunToFile(string path)
     {
         var sb = new StringBuilder();
@@ -89,27 +89,27 @@ public static class SelfTest
         void Line(bool ok, string what) { sb.AppendLine((ok ? "PASS " : "FAIL ") + what); if (!ok) failures++; }
         void Info(string what) => sb.AppendLine("INFO " + what);
 
-        sb.AppendLine($"PadLink Bridge {typeof(SelfTest).Assembly.GetName().Version} self-test, {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"ZorinBridge {typeof(SelfTest).Assembly.GetName().Version} self-test, {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
-        // 1. the bridge logic with a recording pad: a PadLink session end to end
+        // 1. the bridge logic with a recording pad: a ZORIN session end to end
         var rec = new RecordingPad();
         var engine = new BridgeEngine(rec);
-        engine.OnPadLinkFound("PadLink");
-        engine.OnReport(new PadLinkReport(1 << (int)(PadLinkButton.Cross - 1), 0, 127, -127, 0, 0).ToBytes());
+        engine.OnZorinFound("ZORIN");
+        engine.OnReport(new ZorinReport(1 << (int)(ZorinButton.Cross - 1), 0, 127, -127, 0, 0).ToBytes());
         Line(rec.Connected && rec.Last.Has(XboxButtons.A) && rec.Last.Has(XboxButtons.DpadUp) && rec.Last.LeftX == 32767 && rec.Last.LeftY == 32767,
-            "bridge: PadLink Cross + D-pad up + stick up-right -> Xbox A + D-pad up + stick up-right");
-        engine.OnPadLinkLost();
+            "bridge: ZORIN Cross + D-pad up + stick up-right -> Xbox A + D-pad up + stick up-right");
+        engine.OnZorinLost();
         Line(!rec.Connected && rec.Last == XboxState.Neutral, "bridge: phone disconnect releases everything and unplugs the controller");
 
         // 2. HID enumeration on this PC (must never crash)
         try
         {
-            var list = PadLinkWatcher.Candidates();
+            var list = ZorinWatcher.Candidates();
             Line(true, $"HID: listed {list.Count} devices");
             var picks = DeviceMatcher.PickAll(list);
-            if (picks.Count == 0) Info("HID: PadLink not connected right now");
+            if (picks.Count == 0) Info("HID: ZORIN not connected right now");
             foreach (var pick in picks)
-                Info($"HID: PadLink found: {pick.ProductName} → player {PadHub.PlayerFromName(pick.ProductName)?.ToString() ?? "?"} ({pick.DevicePath})");
+                Info($"HID: ZORIN found: {pick.ProductName} → player {PadHub.PlayerFromName(pick.ProductName)?.ToString() ?? "?"} ({pick.DevicePath})");
             foreach (var c in list.Where(c => c.IsGamepad)) Info($"HID gamepad: {c.ProductName} VID {c.VendorId:X4} PID {c.ProductId:X4} report {c.MaxInputReportLength}");
         }
         catch (Exception e) { Line(false, "HID enumeration crashed: " + e.Message); }
@@ -130,7 +130,7 @@ public static class SelfTest
         // 3b. the driver download really works from this PC (download + size + SHA-256 only, nothing installed)
         try
         {
-            var folder = Path.Combine(Path.GetTempPath(), "PadLinkBridge-selftest");
+            var folder = Path.Combine(Path.GetTempPath(), "ZorinBridge-selftest");
             try { Directory.Delete(folder, true); } catch { }
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
             var steps = new List<string>();

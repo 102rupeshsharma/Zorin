@@ -63,7 +63,7 @@ class SimpleStatusTest {
     private val pc = HostDevice("AA", "RUPESH")
     private val reg = HidState(true, RegistrationState.Registered, ConnectionState.WaitingForHost)
     private fun st(bt: BluetoothState = BluetoothState.ENABLED, perm: PermissionState = PermissionState.GRANTED, hid: HidState = reg, known: HostDevice? = null) =
-        simpleStatus(bt, perm, hid, known, "PadLink")
+        simpleStatus(bt, perm, hid, known, "ZORIN")
 
     @Test fun permissionFirst() = assertEquals(SimpleAction.ALLOW_PERMISSION, st(bt = BluetoothState.DISABLED, perm = PermissionState.REQUIRED).action)
     @Test fun bluetoothOff() = assertEquals(SimpleAction.TURN_ON_BLUETOOTH, st(bt = BluetoothState.DISABLED).action)
@@ -75,7 +75,7 @@ class SimpleStatusTest {
     @Test fun noPcMeansPairWithNameInstructions() {
         val s = st()
         assertEquals("one Connect button, also for pairing", SimpleAction.CONNECT, s.action)
-        assertTrue(s.help.contains("\"PadLink\""))
+        assertTrue(s.help.contains("\"ZORIN\""))
     }
     @Test fun knownPcMeansConnect() {
         val s = st(known = pc, hid = reg.copy(connection = ConnectionState.Disconnected(pc)))
@@ -83,12 +83,12 @@ class SimpleStatusTest {
     }
     @Test fun beforeTappingConnectNothingIsStartedAndConnectIsTheOnlyAction() {
         val idle = HidState()
-        val s = simpleStatus(BluetoothState.ENABLED, PermissionState.GRANTED, idle, pc, "PadLink", started = false)
+        val s = simpleStatus(BluetoothState.ENABLED, PermissionState.GRANTED, idle, pc, "ZORIN", started = false)
         assertEquals("Not connected", s.title)
         assertEquals(SimpleAction.CONNECT, s.action); assertEquals("Connect", s.actionLabel)
     }
     @Test fun afterTappingConnectItShowsConnecting() {
-        val s = simpleStatus(BluetoothState.ENABLED, PermissionState.GRANTED, HidState(), pc, "PadLink", started = true, connecting = true)
+        val s = simpleStatus(BluetoothState.ENABLED, PermissionState.GRANTED, HidState(), pc, "ZORIN", started = true, connecting = true)
         assertEquals("Connecting to RUPESH…", s.title); assertEquals(SimpleAction.NONE_WAIT, s.action)
     }
     @Test fun connectingWaits() = assertEquals(SimpleAction.NONE_WAIT, st(known = pc, hid = reg.copy(connection = ConnectionState.Connecting(pc))).action)
@@ -239,7 +239,7 @@ class SimpleHomeUiTest {
         rule.onNodeWithText("Not connected").assertIsDisplayed()
         rule.runOnIdle { assertEquals("opening the app does not connect", 0, hid.registerCalls) }
         rule.onNodeWithText("Connect").assertIsDisplayed()
-        rule.onNodeWithText("\"PadLink\"").assertIsDisplayed()
+        rule.onNodeWithText("\"ZORIN\"").assertIsDisplayed()
         rule.onNodeWithTag("homeAction").performClick()
         rule.runOnIdle { assertEquals("no laptop known yet: Connect opens the laptop list", Screen.LAPTOPS, vm.screen.value) }
         rule.onNodeWithTag("laptopVisible").performScrollTo().performClick() // first time: pair from the laptop

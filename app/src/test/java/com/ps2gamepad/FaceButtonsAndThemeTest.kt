@@ -158,12 +158,12 @@ class ThemeSwitchUiTest {
     }
 }
 
-/** 2.0.0: PadLink name + battery saver plumbing. */
+/** 2.0.0: ZORIN name + battery saver plumbing. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RenameAndBatteryTest {
     @Test fun oldGamepadNameIsNeverSavedAsThePhonesOwnName() {
-        assertEquals("PadLink", com.ps2gamepad.bluetooth.PhoneNameControl.GAMEPAD_NAME)
+        assertEquals("ZORIN", com.ps2gamepad.bluetooth.PhoneNameControl.GAMEPAD_NAME)
         assertTrue("PS2 Gamepad" in com.ps2gamepad.bluetooth.PhoneNameControl.LEGACY_NAMES)
     }
 

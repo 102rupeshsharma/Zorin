@@ -121,7 +121,7 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
                 }
                 Text("Or pair from the laptop:", color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Tap the button, then on the laptop: Add device → Bluetooth → choose \"${vm.phoneName.value ?: "PadLink"}\" and confirm the code.",
+                    "Tap the button, then on the laptop: Add device → Bluetooth → choose \"${vm.phoneName.value ?: "ZORIN"}\" and confirm the code.",
                     color = Palette.TextDim, fontSize = 12.sp,
                 )
                 PillButton("Make this phone visible", primary = false, tag = "laptopVisible") {
@@ -134,7 +134,7 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
 
 /**
  * The laptop the user picked did not answer. Almost always the pairing is broken on one side: the laptop
- * removed PadLink (or was reset) but the phone still has the old pairing, or the other way round.
+ * removed ZORIN (or was reset) but the phone still has the old pairing, or the other way round.
  */
 @Composable
 private fun NoAnswerCard(h: HostDevice, busy: Boolean, onPairAgain: () -> Unit, onRetry: () -> Unit) {
@@ -145,7 +145,7 @@ private fun NoAnswerCard(h: HostDevice, busy: Boolean, onPairAgain: () -> Unit, 
     ) {
         Text("${h.displayName} did not answer", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Text(
-            "1. On ${h.displayName}: turn Bluetooth on. If \"PadLink\" is listed in Bluetooth & devices, click it → Remove device.\n" +
+            "1. On ${h.displayName}: turn Bluetooth on. If \"ZORIN\" is listed in Bluetooth & devices, click it → Remove device.\n" +
                 "2. Still on ${h.displayName}: open Add device → Bluetooth and leave it open.\n" +
                 "3. Tap Pair again below. Confirm the code on both screens.",
             color = Palette.Text, fontSize = 13.sp, lineHeight = 19.sp,
