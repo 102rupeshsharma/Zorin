@@ -15,8 +15,8 @@ android {
         applicationId = "com.ps2gamepad"
         minSdk = 28 // BluetoothHidDevice was added in API 28
         targetSdk = 35
-        versionCode = 34
-        versionName = "3.13.0"
+        versionCode = 35
+        versionName = "3.14.0"
     }
 
     // Release signing comes from keystore.properties (git-ignored, never committed).
@@ -62,6 +62,8 @@ android {
         unitTests.all {
             // ./gradlew testDebugUnitTest -Pscreenshots  -> renders docs/screenshots/*.png
             if (project.hasProperty("screenshots")) it.systemProperty("screenshotDir", rootProject.file("docs/screenshots").absolutePath)
+            // ./gradlew testDebugUnitTest -PscreenshotDir=<folder>  -> renders them into <folder> instead (checking a change)
+            if (project.hasProperty("screenshotDir")) it.systemProperty("screenshotDir", project.property("screenshotDir").toString())
         }
     }
 }

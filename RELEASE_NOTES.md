@@ -1,5 +1,39 @@
 # Release notes
 
+## ZORIN 3.14.0 (versionCode 35), 2026-12-08: a simpler app for beginners
+
+Installs over 3.12 / 3.13 (same signing key): layouts and settings stay. The controller, its HID descriptor and every
+report are unchanged.
+
+- **New look, easy to read:** one friendly font everywhere (Nunito, bundled; SIL Open Font License in
+  `assets/licenses/nunito_OFL.txt`), bigger text (nothing smaller than 14-15 pt outside the controller), light grey
+  hints instead of dim ones, big buttons with clear names, a big **Back** button on every screen.
+- **Plain words:** "PC" instead of "laptop", "layout" everywhere (no more "profile" and "loadout" for the same
+  thing), no technical terms (HID, opacity, dead zone, descriptor…) on the normal screens.
+- **Start screen:** the status, one big button, **Change PC or add a new one**, a 3-step **How it works** while not
+  connected, the controller preview, and two clear rows: **Change how it looks** and **Settings & help**.
+  The **Player P1-P4** choice is no longer on the start screen (tapping it by mistake renamed the phone, so the PC
+  had to pair again): it is in Settings & help → Advanced settings.
+- **Settings & help** (was "More"): a plain status, then Open the controller, Change how it looks, My layouts,
+  Test my buttons. Expert screens (connection details, joystick calibration, player, restore the phone's name) are
+  under **Advanced settings**, closed by default and with a warning.
+- **Controller menu (☰):** three big tiles (Home, Settings, Move buttons); the expert tools (My presses, Phone aim,
+  Tilt to steer, Mouse & keys, Speed info, Emulator setup) are behind **More tools**, which opens by itself while
+  one of them is on.
+- **Controller settings:** the basics first (how the buttons look, size and visibility, joystick sensitivity,
+  vibration and sound, fade buttons while playing, battery saver). Hiding buttons, turbo, phone aim, tilt, diagonal
+  buttons, analog L2/R2 and the Wi-Fi link are under **Advanced settings**, with a warning that some of them need
+  pairing again.
+- **Change how it looks** (was Customize), **My layouts** (was Profiles), **Choose a layout** (was Choose a
+  loadout, now fits on a landscape screen), **Test my buttons** (was Diagnostics; the measurements are under
+  Technical details), **Check the joysticks** (was Analog calibration).
+- **Fixed: with "Controller goes over: Wi-Fi" on and ZorinBridge not connected, every press was lost** (Windows
+  showed the phone as connected, the controller said "not connected"). Presses now go over Wi-Fi only while
+  ZorinBridge is connected, and over Bluetooth the rest of the time, also when ZorinBridge closes during a game.
+- Tests: 489 unit tests, all passed (new: Wi-Fi to Bluetooth fallback, no player choice on the start screen; the
+  UI tests follow the new names and the Advanced sections). Bluetooth is mocked in these tests; this release was not
+  yet tried on a phone and PC.
+
 ## ZORIN 3.13.0 (versionCode 34), 2026-12-08: connects by itself, easier pairing
 
 Installs over 3.12.0 (same signing key): loadouts and settings stay. The controller, its HID descriptor and every
