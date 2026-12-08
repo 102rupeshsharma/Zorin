@@ -1,5 +1,26 @@
 # Release notes
 
+## ZORIN 3.13.0 (versionCode 34), 2026-12-08: connects by itself, easier pairing
+
+Installs over 3.12.0 (same signing key): loadouts and settings stay. The controller, its HID descriptor and every
+report are unchanged.
+
+- **Connects by itself when opened**: if a PC was connected before, opening the app connects to it (it tries
+  that PC first, then the other paired PCs, like tapping Connect). Once per launch; never on the very first
+  launch, never to a PC that is no longer paired, and a Disconnect in the same launch is respected.
+- **Pair a new device**: "Choose another laptop / pair a new one" starts searching straight away (PCs first). PCs
+  whose name arrives a moment after they are found are now listed too; they used to be left out.
+- **Fixed: Connect right after pairing did not work.** After pairing from the phone the app connected at once,
+  while Windows was still setting up the controller, and the PC was left paired with no controller. It now waits
+  a few seconds first, like pairing from the PC already did, and does not connect twice if the PC connects itself.
+- **Fixed: "Remove the old pairing" stayed on screen** after the PC was paired again and showed "Connected", and
+  the controller never connected. The app now notices the PC pairing again or connecting, removes the message and
+  connects the controller. Back from the Bluetooth settings with the old pairing removed, it pairs again by itself.
+- A running search is stopped before connecting (it slowed connecting down).
+- Controller settings: one sensitivity slider per joystick (left / right), next to Joystick size.
+- Tests: 487 unit tests, all passed (17 new: ConnectOnOpenTest, StuckPairingCardTest, StuckPairingCardUiTest).
+  Bluetooth is mocked in these tests; the release was not yet tried on a phone and PC.
+
 ## ZORIN 3.12.0 (versionCode 33) + ZorinBridge 1.4.0, 2026-11-26: turbo, toggle, rumble, Wi-Fi, mouse & keyboard
 
 Everything new is **off by default**: with no new setting turned on, the controller, its HID descriptor and every
