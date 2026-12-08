@@ -42,6 +42,11 @@ interface LaptopScanner {
      * the pairing was started from the laptop's Bluetooth settings.
      */
     fun onPaired(listener: (String) -> Unit) {}
+    /**
+     * 3.13.0: [listener] (main thread) gets the address of every device whose Bluetooth link to the phone comes up
+     * (the laptop shows the phone as "Connected"), even when no game controller connection follows.
+     */
+    fun onLinkUp(listener: (String) -> Unit) {}
 }
 
 @SuppressLint("MissingPermission") // every call is guarded by try/catch SecurityException
@@ -61,6 +66,13 @@ class AndroidLaptopScanner(
 
     override fun onPaired(listener: (String) -> Unit) {
         pairedListener = listener
+        try { ensureRegistered() } catch (_: Exception) {}
+    }
+
+    private var linkListener: ((String) -> Unit)? = null
+
+    override fun onLinkUp(listener: (String) -> Unit) {
+        linkListener = listener
         try { ensureRegistered() } catch (_: Exception) {}
     }
 
@@ -97,6 +109,7 @@ class AndroidLaptopScanner(
                     if (state == BluetoothDevice.BOND_NONE) forgetting.remove(d.address)?.invoke(true)
                     if (state == BluetoothDevice.BOND_BONDED) pairedListener?.invoke(d.address)
                 }
+                BluetoothDevice.ACTION_ACL_CONNECTED -> device(i)?.let { d -> linkListener?.invoke(d.address) }
             }
         }
     }
@@ -114,6 +127,7 @@ class AndroidLaptopScanner(
             addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
         }
         ContextCompat.registerReceiver(context.applicationContext, receiver, f, ContextCompat.RECEIVER_EXPORTED)
         registered = true

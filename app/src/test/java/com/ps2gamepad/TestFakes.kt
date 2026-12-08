@@ -80,6 +80,10 @@ class FakeLaptopScanner : com.ps2gamepad.bluetooth.LaptopScanner {
     override fun onPaired(listener: (String) -> Unit) { pairedListener = listener }
     /** A laptop paired with the phone from the laptop's own Bluetooth settings. */
     fun pairedFromLaptop(address: String) { pairedListener?.invoke(address) }
+    private var linkListener: ((String) -> Unit)? = null
+    override fun onLinkUp(listener: (String) -> Unit) { linkListener = listener }
+    /** The laptop's Bluetooth link to the phone came up (Windows shows "Connected"), with or without a controller connection. */
+    fun linkUp(address: String) { linkListener?.invoke(address) }
 
     /** false = this phone blocks apps from removing a pairing (then the user does it in Settings). */
     var canForget = true

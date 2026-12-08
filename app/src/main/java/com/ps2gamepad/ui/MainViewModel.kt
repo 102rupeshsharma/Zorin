@@ -633,19 +633,68 @@ class MainViewModel(
      * the phone as paired with no controller). Wait like [onLaptopPaired] does: until the app is visible
      * again, then [NEW_LAPTOP_WAIT_MS] (longer if the laptop is connecting by itself), then connect.
      */
-    private fun connectAfterPairing(host: HostDevice) {
+    private fun connectAfterPairing(host: HostDevice) =
+        connectWhenReady(host.address, host, switchFromOther = true, why = "the newly paired ${host.displayName}") { true }
+
+    /**
+     * Connects the controller to the laptop [address] that was just paired, or whose Bluetooth link just came
+     * up, once Windows had a moment to set up the controller: waits until the app is visible (Android only
+     * lets a visible app run the gamepad), then [NEW_LAPTOP_WAIT_MS], longer while the laptop is connecting
+     * by itself. Nothing happens if by then the laptop connected by itself, the user disconnected or picked
+     * another laptop, or [stillWanted] says no. [switchFromOther]: also leave another connected laptop.
+     */
+    private fun connectWhenReady(
+        address: String, known: HostDevice?, switchFromOther: Boolean, why: String, stillWanted: () -> Boolean,
+    ) {
         newLaptopJob?.cancel()
-        _connectingTo.value = host
+        known?.let { _connectingTo.value = it }
+        val choiceBefore = chosenHost
+        fun giveUp() { if (_connectingTo.value?.address == address) _connectingTo.value = null }
         newLaptopJob = viewModelScope.launch {
             var waited = 0L
             while (!inForeground && waited < FOREGROUND_WAIT_MS) { delay(500); waited += 500 }
-            if (!inForeground) { _connectingTo.value = null; return@launch }
+            if (!inForeground) { giveUp(); return@launch }
             delay(NEW_LAPTOP_WAIT_MS)
             if (hidState.value.connection is ConnectionState.Connecting) delay(ATTEMPT_MS) // the laptop is connecting by itself
-            if (hidState.value.connectedHost?.address == host.address) return@launch
-            log.add("Connecting to the newly paired ${host.displayName}")
+            val st = hidState.value
+            if (st.connectedHost?.address == address) return@launch
+            val pickedOther = chosenHost != choiceBefore && chosenHost?.address != address
+            if (!stillWanted() || userDisconnected || pickedOther || (st.isConnected && !switchFromOther)) { giveUp(); return@launch }
+            refreshBondedHosts()
+            val host = _bondedHosts.value.firstOrNull { it.address == address && it.isComputer } ?: known
+            if (host == null) { giveUp(); return@launch }
+            log.add("Connecting to $why")
             chooseLaptop(host)
         }
+    }
+
+    /** The laptop a help card is about ("did not answer" or "remove the old pairing"), null when none is shown. */
+    private fun problemHost(): HostDevice? = _forgetInSettings.value ?: _connectProblem.value
+
+    /**
+     * 3.13.0: the laptop of a help card connected to the phone (Windows shows "Connected"), usually because the
+     * person paired it again. The card was left on screen and no controller connection was made; now the card
+     * goes and the phone connects the controller.
+     */
+    private fun onLaptopLinkUp(address: String) {
+        val problem = problemHost()?.takeIf { it.address == address } ?: return
+        if (hidState.value.isConnected || _connectingTo.value != null) return
+        log.add("${problem.displayName} connected to the phone over Bluetooth: connecting the controller")
+        clearConnectProblem()
+        connectWhenReady(address, problem, switchFromOther = false, why = problem.displayName) { true }
+    }
+
+    /**
+     * 3.13.0: back from Android's Bluetooth settings after "Remove the old pairing": once the old pairing is
+     * really gone, carry on with Pair again by itself (from the app, so the gamepad is running while pairing).
+     */
+    private fun continuePairAgainIfForgotten() {
+        val h = _forgetInSettings.value ?: return
+        if (permission.value != PermissionState.GRANTED || bluetoothState.value != BluetoothState.ENABLED) return
+        if (_bondedHosts.value.any { it.address == h.address }) return // still paired: the card stays
+        log.add("The old pairing with ${h.displayName} was removed: pairing again")
+        _forgetInSettings.value = null
+        pairAndConnect(h)
     }
 
     /**
@@ -669,22 +718,20 @@ class MainViewModel(
      * A laptop was paired from its own Bluetooth settings while the phone was visible. Windows then shows
      * "Connected"/"Paired", but often never opens the gamepad connection by itself, so the app stayed on
      * "Not connected". Give the laptop a moment, then connect to it from the phone.
+     * 3.13.0: the same when the laptop of a help card ("remove the old pairing") is paired again; the card goes.
      */
     private fun onLaptopPaired(address: String) {
+        val problem = problemHost()?.takeIf { it.address == address }
+        if (problem != null) {
+            if (hidState.value.isConnected || _connectingTo.value != null) return
+            log.add("${problem.displayName} was paired again: connecting the controller")
+            clearConnectProblem()
+            connectWhenReady(address, problem, switchFromOther = false, why = problem.displayName) { true }
+            return
+        }
         if (!waitingForNewLaptop) return
-        newLaptopJob?.cancel()
-        newLaptopJob = viewModelScope.launch {
-            // the pairing dialog may cover the app: Android only lets a visible app run the gamepad, so wait for it
-            var waited = 0L
-            while (!inForeground && waited < FOREGROUND_WAIT_MS) { delay(500); waited += 500 }
-            if (!inForeground) return@launch
-            delay(NEW_LAPTOP_WAIT_MS)
-            if (hidState.value.connection is ConnectionState.Connecting) delay(ATTEMPT_MS) // the laptop is connecting by itself
-            if (!waitingForNewLaptop || userDisconnected || hidState.value.isConnected) return@launch
-            refreshBondedHosts()
-            val host = _bondedHosts.value.firstOrNull { it.address == address && it.isComputer } ?: return@launch
-            log.add("${host.displayName} was paired but did not connect by itself: connecting from the phone")
-            chooseLaptop(host)
+        connectWhenReady(address, known = null, switchFromOther = false, why = "the new laptop (paired from its side, did not connect by itself)") {
+            waitingForNewLaptop
         }
     }
 
@@ -768,6 +815,9 @@ class MainViewModel(
     init {
         hid.setControllerName(com.ps2gamepad.bluetooth.PlayerSlot.controllerName(_player.value))
         compatibility.forEach { log.add(it) }
+        // 3.13.0: always watch for laptops being paired / connecting, not only after "Make this phone visible"
+        laptopScanner?.onPaired(::onLaptopPaired)
+        laptopScanner?.onLinkUp(::onLaptopLinkUp)
         viewModelScope.launch { hid.state.collect(::onHidState) }
         viewModelScope.launch { bluetoothState.collect(::onBluetoothState) }
         viewModelScope.launch {
@@ -830,6 +880,7 @@ class MainViewModel(
             log.add("Back in foreground: HID registration was dropped by the system, registering again")
             autoRegister()
         }
+        continuePairAgainIfForgotten()
     }
 
     /** Activity stopped (not visible). Android drops HID registrations of background apps. */

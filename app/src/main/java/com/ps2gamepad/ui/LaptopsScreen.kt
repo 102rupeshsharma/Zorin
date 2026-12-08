@@ -177,7 +177,9 @@ private fun ForgetInSettingsCard(h: HostDevice, actions: AppActions) {
             "This phone does not let apps do it, so please do it once by hand:\n" +
                 "1. Tap Open Bluetooth settings.\n" +
                 "2. Tap ⚙ (or ⓘ) next to ${h.displayName} → Unpair / Forget.\n" +
-                "3. Come back here and tap Search for laptops, then Pair & connect on ${h.displayName}.",
+                "3. Come back to ZORIN: it pairs ${h.displayName} again and connects by itself.\n" +
+                "Pair here, not in the Bluetooth settings: then the PC sees a game controller. " +
+                "Already paired again on the PC? This message goes away as soon as it connects.",
             color = Palette.Text, fontSize = 13.sp, lineHeight = 19.sp,
         )
         PillButton("Open Bluetooth settings", primary = true, tag = "openBtSettings") { actions.openBluetoothSettings() }
