@@ -1,17 +1,16 @@
 package com.ps2gamepad.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,30 +20,26 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ps2gamepad.model.RegistrationState
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * "Settings & help" (was "More"). 3.14.0: a plain status, one row per place to go with a line saying what it
- * is for, and the expert screens folded away under Advanced. Everything shown is real state.
- */
+/** Home screen. Everything shown is real state; nothing is estimated or fabricated. */
 @Composable
-fun DashboardScreen(vm: MainViewModel, @Suppress("UNUSED_PARAMETER") actions: AppActions) {
+fun DashboardScreen(vm: MainViewModel, actions: AppActions) {
+    val bt by vm.bluetoothState.collectAsStateWithLifecycle()
+    val perm by vm.permission.collectAsStateWithLifecycle()
     val hid by vm.hidState.collectAsStateWithLifecycle()
     val profile by vm.activeProfile.collectAsStateWithLifecycle()
     val store by vm.profiles.collectAsStateWithLifecycle()
     val since by vm.connectedSince.collectAsStateWithLifecycle()
-    val player by vm.player.collectAsStateWithLifecycle()
 
     // Ticks once per second only for the connection timer and battery; nothing else recomposes.
     var now by remember { mutableLongStateOf(vm.uptimeNow()) }
@@ -58,72 +53,49 @@ fun DashboardScreen(vm: MainViewModel, @Suppress("UNUSED_PARAMETER") actions: Ap
         }
     }
 
-    ScreenFrame("Settings & help", onBack = { vm.navigate(Screen.HOME) }) {
-        // phone: one column; wide screen (tablet, landscape): status on the left, the menu on the right
-        TwoPane(Modifier.fillMaxSize().testTag("dashboard"), first = {
+    BackHandler { vm.navigate(Screen.HOME) }
+    val status = overallStatus(bt, perm, hid)
+
+    TwoPane(
+        Modifier.fillMaxSize().background(Palette.Background).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp).testTag("dashboard"),
+        first = {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionButton("Back", outlined = true) { vm.navigate(Screen.HOME) }
+                Text("More", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
             Card {
-                InfoLine("Status", hid.connectedHost?.let { "Connected to ${it.displayName}" } ?: "Not connected", hid.isConnected)
-                if (since != null) InfoLine("Connected for", formatDuration(now - (since ?: now)))
-                InfoLine("Last connected", store.lastConnection?.let {
+                StatusRow("Bluetooth", bt.label, if (bt == com.ps2gamepad.model.BluetoothState.ENABLED) Severity.GOOD else Severity.BAD)
+                StatusRow("Controller", status.text, status.severity)
+                StatusRow("HID registration", hid.registration.label, registrationSeverity(hid.registration))
+                StatusRow("Connected to", hid.connectedHost?.displayName ?: "-", if (hid.isConnected) Severity.GOOD else Severity.IDLE)
+                StatusRow("Connected for", since?.let { formatDuration(now - it) } ?: "-", Severity.IDLE)
+                StatusRow("Last successful connection", store.lastConnection?.let {
                     "${it.hostName}, " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.epochMillis))
-                } ?: "never")
-                InfoLine("Layout in use", profile.name)
-                InfoLine("Phone battery", battery?.let { "$it %" } ?: "unknown")
+                } ?: "never", Severity.IDLE)
+                StatusRow("Active profile", profile.name, Severity.INFO)
+                StatusRow("Phone battery", battery?.let { "$it %" } ?: "unknown", Severity.IDLE)
             }
             (hid.registration as? RegistrationState.Failed)?.let {
-                Hint("This phone could not start the controller: ${it.reason}.", tag = "dashRegFailed", color = Palette.Bad)
+                Text("Registration failed: ${it.reason}. See BLUETOOTH_SETUP.md, troubleshooting.", color = Palette.Bad, fontSize = 12.sp)
             }
             (hid.connection as? com.ps2gamepad.model.ConnectionState.Error)?.let {
-                Hint("Connection problem: ${it.reason}", color = Palette.Bad)
+                Text("Connection error: ${it.reason}", color = Palette.Bad, fontSize = 12.sp)
             }
-        }, second = {
-            MenuRow("Open the controller", "Start playing", "dash_controller", Brand.Green) { vm.openController() }
-            MenuRow("Change how it looks", "Button size, colours, joystick sensitivity", "dash_customize", Brand.Blue) { vm.navigate(Screen.CUSTOMIZE) }
-            MenuRow("My layouts", "Keep a different button layout for each game", "dash_profiles", Brand.Purple) { vm.navigate(Screen.PROFILES) }
-            MenuRow("Test my buttons", "See exactly what the PC receives when you press", "dash_diagnostics", Brand.Amber) { vm.navigate(Screen.DIAGNOSTICS) }
-
-            AdvancedSection(warning = "For experienced users. Changing the player renames this phone, so the PC must add it again.") {
-                SectionTitle("Two phones on one PC")
-                PlayerPicker(player, enabled = !hid.isConnected) { vm.setPlayer(it) }
-                SectionTitle("More tools")
-                MenuRow("Joystick calibration", "Check the joysticks and set their centre", "dash_calibration", Brand.Blue) { vm.navigate(Screen.CALIBRATION) }
-                MenuRow("Connection details", "Every Bluetooth detail and the log, for fixing problems", "dash_connection", Brand.Blue) { vm.navigate(Screen.CONNECTION) }
-                MenuRow("Give my phone its own name back", "ZORIN renames the phone for the PC; this undoes it", "dash_restoreName", Brand.Blue) { vm.restorePhoneName() }
-            }
-        })
-    }
+        },
+        second = {
+            Text("Quick access", color = Palette.TextDim, fontSize = 12.sp)
+            BigButton("Open Controller", "dash_controller") { vm.openController() }
+            BigButton("Connection (register / pair / connect)", "dash_connection", outlined = true) { vm.navigate(Screen.CONNECTION) }
+            BigButton("Customize controller", "dash_customize", outlined = true) { vm.navigate(Screen.CUSTOMIZE) }
+            BigButton("Profiles", "dash_profiles", outlined = true) { vm.navigate(Screen.PROFILES) }
+            BigButton("Input test / diagnostics", "dash_diagnostics", outlined = true) { vm.navigate(Screen.DIAGNOSTICS) }
+            BigButton("Analog calibration", "dash_calibration", outlined = true) { vm.navigate(Screen.CALIBRATION) }
+            BigButton("Restore my phone's original Bluetooth name", "dash_restoreName", outlined = true) { vm.restorePhoneName() }
+        },
+    )
 }
 
-/** "Name: value", easy to scan. A green dot when [good]. */
 @Composable
-private fun InfoLine(name: String, value: String, good: Boolean? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (good != null) Box(Modifier.size(10.dp).background(if (good) Palette.Good else Palette.Warn, CircleShape))
-        Text("$name:", color = Brand.TextSoft, fontSize = TextSize.Body)
-        Text(value, color = Brand.Text, fontSize = TextSize.Body, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-    }
-}
-
-/** Two (up to four) phones on one PC: each phone picks its player (P1 keeps the normal names, P2 is "ZORIN P2"). */
-@Composable
-fun PlayerPicker(player: Int, enabled: Boolean, onPick: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("playerPicker")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (n in 1..com.ps2gamepad.bluetooth.PlayerSlot.MAX) {
-                val on = n == player
-                Text(
-                    "P$n", color = if (on) Color.White else Brand.TextSoft.copy(alpha = if (enabled) 1f else 0.5f),
-                    fontSize = TextSize.Body, fontWeight = if (on) FontWeight.Black else FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(if (on) Brand.Blue else Brand.CardHigh)
-                        .clickable(enabled = enabled) { onPick(n) }
-                        .padding(horizontal = 18.dp, vertical = 10.dp).testTag("player_$n"),
-                )
-            }
-        }
-        Hint(
-            if (enabled) "Only for a second phone on the same PC: make it P2. One phone? Keep P1." else "Disconnect to change the player.",
-            tag = "playerHint",
-        )
-    }
+private fun BigButton(text: String, tag: String, outlined: Boolean = false, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Box(Modifier.testTag(tag)) { ActionButton(text, outlined = outlined, onClick = onClick) }
 }

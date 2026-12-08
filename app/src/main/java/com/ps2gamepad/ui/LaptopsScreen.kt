@@ -2,12 +2,14 @@ package com.ps2gamepad.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,9 +34,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ps2gamepad.model.HostDevice
 
 /**
- * "Choose your PC" (3.5.0, simplified in 3.14.0): every paired PC with its own Connect button, the devices
- * near the phone (search starts by itself) with Pair & connect, and pairing from the PC side. The phone never
- * reconnects to the old PC while you pick or pair another one.
+ * "Choose a laptop" (3.5.0): every paired laptop with its own Connect button, a search for new
+ * laptops near the phone (Pair & connect), and pairing from the laptop side. The phone never
+ * reconnects to the old laptop while you pick or pair another one.
  */
 @Composable
 fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
@@ -51,11 +53,10 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
     val pairedAddresses = bonded.map { it.address }.toSet()
     val newOnes = found.filter { it.address !in pairedAddresses }
     val lastUsed = vm.knownPc?.address
-    val phoneName = vm.phoneName.value ?: "ZORIN"
 
     LaunchedEffect(Unit) {
         vm.refreshBondedHosts()
-        // 3.13.0: "add a new one" shows the devices nearby straight away (no extra Search tap)
+        // 3.13.0: "pair a new one" shows the devices nearby straight away (no extra Search tap)
         if (vm.canSearch && !searching && pairing == null) actions.requestScanPermission { vm.startSearch() }
     }
     // A NEW connection made from this screen: back to the start screen ("Connected ✓", Open Controller).
@@ -65,29 +66,30 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
         if (now != null && now != connectedAtEntry) { vm.stopSearch(); vm.navigate(Screen.HOME) }
     }
 
-    ScreenFrame("Choose your PC", onBack = { vm.stopSearch(); vm.navigate(Screen.HOME) }) {
+    ScreenFrame("Choose a laptop", onBack = { vm.stopSearch(); vm.navigate(Screen.HOME) }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 hid.connectedHost?.let { "Connected to ${it.displayName} ✓" }
                     ?: trying?.let { "Connecting to ${it.displayName}…" }
                     ?: if (connecting) "Connecting…" else "Not connected",
-                color = if (hid.isConnected) Palette.Good else Brand.TextSoft, fontSize = TextSize.Body, fontWeight = FontWeight.Bold,
+                color = if (hid.isConnected) Palette.Good else Palette.TextDim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.testTag("laptopsStatus"),
             )
 
             forgetInSettings?.let { h -> ForgetInSettingsCard(h, actions) }
-                ?: problem?.let { h -> NoAnswerCard(h, phoneName, busy = pairing != null, onPairAgain = { vm.pairAgain(h) }, onRetry = { vm.chooseLaptop(h) }) }
+                ?: problem?.let { h -> NoAnswerCard(h, busy = pairing != null, onPairAgain = { vm.pairAgain(h) }, onRetry = { vm.chooseLaptop(h) }) }
 
-            Card {
-                SectionTitle("Your PCs")
-                if (laptops.isEmpty()) Hint("No PC added yet. Add one below.")
+            Section("Your laptops") {
+                if (laptops.isEmpty()) {
+                    Text("No laptop paired yet. Add one below.", color = Palette.TextDim, fontSize = 13.sp)
+                }
                 for (h in laptops) {
                     val isConnected = hid.connectedHost?.address == h.address
                     LaptopRow(
                         h, subtitle = when {
                             isConnected -> "Connected"
-                            h.address == lastUsed -> "Used last time"
-                            else -> "Added before"
+                            h.address == lastUsed -> "Used last"
+                            else -> "Paired"
                         },
                         button = if (isConnected) "Connected ✓" else "Connect",
                         enabled = !isConnected,
@@ -96,40 +98,40 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
                 }
             }
 
-            Card {
-                SectionTitle("Add a new PC")
-                Hint("Keep ZORIN open while you add a PC, so the PC sees a game controller.")
+            Section("Pair a new device") {
+                Text(
+                    "Devices near this phone are listed below (PCs first). Not there? On the PC open Settings → Bluetooth & devices → " +
+                        "Add device → Bluetooth so it can be found, then tap Search again.",
+                    color = Palette.TextDim, fontSize = 12.sp,
+                )
                 if (vm.canSearch) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (searching) {
-                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Brand.Link)
-                            Text("Looking for devices near you…", color = Brand.TextSoft, fontSize = TextSize.Small, modifier = Modifier.weight(1f))
-                        } else Box(Modifier.weight(1f))
-                        SecondaryButton(if (searching) "Stop searching" else "Search again", tag = "laptopSearch") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PillButton(if (searching) "Stop searching" else "Search again", primary = !searching, tag = "laptopSearch") {
                             if (searching) vm.stopSearch() else actions.requestScanPermission { vm.startSearch() }
+                        }
+                        if (searching) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Text("Looking for devices nearby…", color = Palette.TextDim, fontSize = 12.sp)
                         }
                     }
                     if (!searching && newOnes.isEmpty()) {
-                        Hint("Nothing found. Is Bluetooth on on the PC? Then tap Search again.", tag = "laptopNoneFound")
+                        Text("Nothing found yet.", color = Palette.TextDim, fontSize = 12.sp, modifier = Modifier.testTag("laptopNoneFound"))
                     }
                     for (h in newOnes) {
                         LaptopRow(
-                            h, subtitle = if (h.isComputer) "PC or laptop near you" else "Other device near you",
-                            button = if (pairing == h.address) "Adding…" else "Pair & connect",
+                            h, subtitle = if (h.isComputer) "Laptop / PC nearby" else "Other device nearby",
+                            button = if (pairing == h.address) "Pairing…" else "Pair & connect",
                             enabled = pairing == null,
                             tag = "found_${h.address}",
                         ) { vm.pairAndConnect(h) }
                     }
-                    Hint("Your PC is not in the list? Use the steps below instead.")
                 }
-            }
-
-            Card {
-                SectionTitle("Or add it from the PC")
-                NumberedLine(1, "Tap Make this phone visible.")
-                NumberedLine(2, "On the PC: Settings → Bluetooth & devices → Add device → Bluetooth.")
-                NumberedLine(3, "Choose \"$phoneName\" and confirm the code on both screens.")
-                SecondaryButton("Make this phone visible", Modifier.fillMaxWidth(), tag = "laptopVisible") {
+                Text("Or pair from the laptop:", color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Tap the button, then on the laptop: Add device → Bluetooth → choose \"${vm.phoneName.value ?: "ZORIN"}\" and confirm the code.",
+                    color = Palette.TextDim, fontSize = 12.sp,
+                )
+                PillButton("Make this phone visible", primary = false, tag = "laptopVisible") {
                     vm.prepareForNewLaptop(); actions.makeDiscoverable()
                 }
             }
@@ -138,19 +140,26 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
 }
 
 /**
- * The PC the user picked did not answer. Almost always the pairing is broken on one side: the PC
+ * The laptop the user picked did not answer. Almost always the pairing is broken on one side: the laptop
  * removed ZORIN (or was reset) but the phone still has the old pairing, or the other way round.
  */
 @Composable
-private fun NoAnswerCard(h: HostDevice, phoneName: String, busy: Boolean, onPairAgain: () -> Unit, onRetry: () -> Unit) {
-    WarningCard("noAnswerCard") {
-        Text("${h.displayName} did not answer", color = Color.White, fontSize = TextSize.Heading, fontWeight = FontWeight.ExtraBold)
-        NumberedLine(1, "On ${h.displayName}: turn on Bluetooth. If \"$phoneName\" is in the Bluetooth list, click it → Remove device.")
-        NumberedLine(2, "Still on ${h.displayName}: open Add device → Bluetooth and leave it open.")
-        NumberedLine(3, "Tap Pair again below and confirm the code on both screens.")
+private fun NoAnswerCard(h: HostDevice, busy: Boolean, onPairAgain: () -> Unit, onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0x33FFB020), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0x99FFB020), RoundedCornerShape(16.dp)).padding(14.dp).testTag("noAnswerCard"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("${h.displayName} did not answer", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "1. On ${h.displayName}: turn Bluetooth on. If \"ZORIN\" is listed in Bluetooth & devices, click it → Remove device.\n" +
+                "2. Still on ${h.displayName}: open Add device → Bluetooth and leave it open.\n" +
+                "3. Tap Pair again below. Confirm the code on both screens.",
+            color = Palette.Text, fontSize = 13.sp, lineHeight = 19.sp,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(if (busy) "Pairing…" else "Pair again", Modifier.weight(1f), tag = "pairAgain") { if (!busy) onPairAgain() }
-            SecondaryButton("Try again", Modifier.weight(1f), tag = "retryLaptop") { if (!busy) onRetry() }
+            PillButton(if (busy) "Pairing…" else "Pair again", primary = true, tag = "pairAgain") { if (!busy) onPairAgain() }
+            PillButton("Try again", primary = false, tag = "retryLaptop") { if (!busy) onRetry() }
         }
     }
 }
@@ -158,52 +167,58 @@ private fun NoAnswerCard(h: HostDevice, phoneName: String, busy: Boolean, onPair
 /** This phone did not let the app remove the old pairing: do it in Android's Bluetooth settings. */
 @Composable
 private fun ForgetInSettingsCard(h: HostDevice, actions: AppActions) {
-    WarningCard("forgetCard") {
-        Text("Remove the old pairing with ${h.displayName}", color = Color.White, fontSize = TextSize.Heading, fontWeight = FontWeight.ExtraBold)
-        Hint("This phone does not let apps do it, so please do it once yourself:", color = Brand.Text)
-        NumberedLine(1, "Tap Open Bluetooth settings.")
-        NumberedLine(2, "Tap ⚙ (or ⓘ) next to ${h.displayName} → Unpair or Forget.")
-        NumberedLine(3, "Come back to ZORIN. It adds ${h.displayName} again and connects by itself.")
-        Hint("Do not add the PC in the Bluetooth settings: add it here, so the PC sees a game controller. " +
-            "Already added again on the PC? This message goes away once it connects.")
-        PrimaryButton("Open Bluetooth settings", Modifier.fillMaxWidth(), tag = "openBtSettings") { actions.openBluetoothSettings() }
+    Column(
+        Modifier.fillMaxWidth().background(Color(0x33FFB020), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0x99FFB020), RoundedCornerShape(16.dp)).padding(14.dp).testTag("forgetCard"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Remove the old pairing with ${h.displayName}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "This phone does not let apps do it, so please do it once by hand:\n" +
+                "1. Tap Open Bluetooth settings.\n" +
+                "2. Tap ⚙ (or ⓘ) next to ${h.displayName} → Unpair / Forget.\n" +
+                "3. Come back to ZORIN: it pairs ${h.displayName} again and connects by itself.\n" +
+                "Pair here, not in the Bluetooth settings: then the PC sees a game controller. " +
+                "Already paired again on the PC? This message goes away as soon as it connects.",
+            color = Palette.Text, fontSize = 13.sp, lineHeight = 19.sp,
+        )
+        PillButton("Open Bluetooth settings", primary = true, tag = "openBtSettings") { actions.openBluetoothSettings() }
     }
 }
 
 @Composable
-private fun WarningCard(tag: String, content: @Composable () -> Unit) {
+private fun Section(title: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Brand.Amber.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-            .border(1.5.dp, Brand.Amber.copy(alpha = 0.7f), RoundedCornerShape(20.dp)).padding(16.dp).testTag(tag),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) { content() }
-}
-
-/** "1  text": numbered steps read more easily than one long sentence. */
-@Composable
-fun NumberedLine(n: Int, text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(26.dp).background(Brand.main, CircleShape), contentAlignment = Alignment.Center) {
-            Text("$n", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
-        }
-        Text(text, color = Brand.Text, fontSize = TextSize.Body, lineHeight = 23.sp, modifier = Modifier.weight(1f))
-    }
-}
-
-/** One PC: its name on top, a full-width button below (easy to hit, long names fit). */
-@Composable
-private fun LaptopRow(h: HostDevice, subtitle: String, button: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brand.CardHigh).padding(14.dp).testTag(tag),
+        Modifier.fillMaxWidth().background(Palette.Surface, RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(12.dp).background(if (subtitle == "Connected") Palette.Good else Brand.Link, CircleShape))
-            Column(Modifier.weight(1f)) {
-                Text(h.displayName, color = Brand.Text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
-                Text(subtitle, color = Brand.TextSoft, fontSize = TextSize.Small)
-            }
-        }
-        PrimaryButton(button, Modifier.fillMaxWidth(), enabled = enabled, tag = "${tag}_btn", onClick = onClick)
+        Text(title, color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        content()
     }
+}
+
+@Composable
+private fun LaptopRow(h: HostDevice, subtitle: String, button: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 10.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(10.dp).background(if (subtitle == "Connected") Palette.Good else Palette.Info, CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text(h.displayName, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(subtitle, color = Palette.TextDim, fontSize = 11.sp)
+        }
+        PillButton(button, primary = enabled, enabled = enabled, tag = "${tag}_btn", onClick = onClick)
+    }
+}
+
+@Composable
+private fun PillButton(text: String, primary: Boolean, enabled: Boolean = true, tag: String, onClick: () -> Unit) {
+    Box(
+        Modifier.height(40.dp).clip(RoundedCornerShape(50))
+            .then(if (primary) Modifier.background(Palette.Info) else Modifier.border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50)))
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = if (primary) Color.White else if (enabled) Palette.Info else Palette.TextDim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 }

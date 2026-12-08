@@ -244,7 +244,6 @@ class DiagonalButtonsUiTest {
     @Test fun theSettingIsInTheSettingsPanel() {
         rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Settings").performClick()
-        rule.onNodeWithTag("settingsAdvanced").performScrollTo().performClick() // 3.14.0: under "Advanced settings"
         rule.onNodeWithTag("set_diagonals").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("diagonalsHint").performScrollTo().assertIsDisplayed()
     }

@@ -191,7 +191,6 @@ class LayoutFeaturesUiTest {
     @Test fun hideL2AndR2InSettingsThenShowThemAgain() {
         rule.onNodeWithTag("btn_L2").assertExists()
         openSettings()
-        rule.onNodeWithTag("settingsAdvanced").performScrollTo().performClick() // 3.14.0: under "Advanced settings"
         rule.onNodeWithTag("show_L2").performScrollTo().performClick()
         rule.onNodeWithTag("show_R2").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(setOf(ControlId.L2, ControlId.R2), vm.activeProfile.value.appearance.hidden) }

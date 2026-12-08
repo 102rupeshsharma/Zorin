@@ -124,7 +124,6 @@ class ScreenshotCapture {
         rule.runOnIdle { vm.setEditMode(false) }
         rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Settings").performClick()
-        rule.onNodeWithTag("settingsAdvanced").performScrollTo().performClick() // 3.14.0: under "Advanced settings"
         rule.onNodeWithTag("show_SQUARE").performScrollTo()
         shoot("23_settings_buttons_on_screen")
         rule.onNodeWithTag("chip_Close").performScrollTo().performClick()

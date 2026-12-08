@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.border
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ps2gamepad.model.ControllerProfile
 
@@ -44,37 +43,42 @@ fun ProfilesScreen(vm: MainViewModel) {
     val store by vm.profiles.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ProfileDialog?>(null) }
 
-    val canCreate = com.ps2gamepad.settings.ProfileManager.canCreateLoadout(store)
-    ScreenFrame("My layouts", onBack = { vm.navigate(Screen.HOME) }, actions = {
-        Box(Modifier.testTag("newProfile")) {
-            ActionButton(if (canCreate) "+ New" else "Full (${com.ps2gamepad.settings.ProfileManager.MAX_LOADOUTS})", enabled = canCreate) { dialog = ProfileDialog.Create }
-        }
+    ScreenFrame("Profiles", onBack = { vm.navigate(Screen.HOME) }, actions = {
+        val canCreate = com.ps2gamepad.settings.ProfileManager.canCreateLoadout(store)
+        ActionButton(if (canCreate) "New profile" else "Limit: ${com.ps2gamepad.settings.ProfileManager.MAX_LOADOUTS} loadouts", enabled = canCreate) { dialog = ProfileDialog.Create }
     }) {
-        Hint("A layout is one button setup for a game: where the buttons are, their size and look. The PC sees the same buttons with every layout.")
+        Text(
+            "Profiles change layout, look and analog response only. Every profile sends the same standard HID buttons, " +
+                "so the PCSX2 binding stays valid. Game profiles are starting points, not tested presets.",
+            color = Palette.TextDim, fontSize = 11.sp,
+        )
         // Keep the active profile visible (new and duplicated profiles are added at the end).
         val listState = rememberLazyListState()
         LaunchedEffect(store.activeId) {
             val i = store.profiles.indexOfFirst { it.id == store.activeId }
             if (i >= 0) listState.animateScrollToItem(i)
         }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("profileList")) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(store.profiles, key = { it.id }) { p ->
                 val active = p.id == store.activeId
                 Column(
-                    Modifier.fillMaxWidth().background(if (active) Brand.CardHigh else Brand.Card, RoundedCornerShape(20.dp))
-                        .then(if (active) Modifier.border(1.5.dp, Palette.Good, RoundedCornerShape(20.dp)) else Modifier)
-                        .padding(16.dp).testTag("profile_${p.id}"),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.fillMaxWidth().background(if (active) Palette.SurfaceHigh else Palette.Surface, RoundedCornerShape(8.dp))
+                        .padding(8.dp).testTag("profile_${p.id}"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Column {
-                        Text(p.name + if (active) "  (in use)" else "", color = Brand.Text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(if (p.builtIn) "Ready-made" else "Made by you", color = Brand.TextSoft, fontSize = TextSize.Small)
+                        Text(p.name + if (active) "  (active)" else "", color = Palette.Text, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                        Text(
+                            (if (p.builtIn) "Built-in" else "Custom") + " · L sens ${mult(p.left.sensitivity)} · R sens ${mult(p.right.sensitivity)}" +
+                                " · ${p.placements.size} moved control(s)",
+                            color = Palette.TextDim, fontSize = 10.sp,
+                        )
                     }
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!active) Box(Modifier.testTag("use_${p.id}")) { ActionButton("Use this") { vm.switchProfile(p.id) } }
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!active) Box(Modifier.testTag("use_${p.id}")) { ActionButton("Use") { vm.switchProfile(p.id) } }
                     ActionButton("Rename", outlined = true) { dialog = ProfileDialog.Rename(p) }
-                    ActionButton("Make a copy", enabled = canCreate, outlined = true) { vm.duplicateProfile(p.id) }
-                    if (p.builtIn) ActionButton("Reset", outlined = true) { vm.restoreProfileDefaults(p.id) }
+                    ActionButton("Duplicate", enabled = com.ps2gamepad.settings.ProfileManager.canCreateLoadout(store), outlined = true) { vm.duplicateProfile(p.id) }
+                    if (p.builtIn) ActionButton("Restore", outlined = true) { vm.restoreProfileDefaults(p.id) }
                     else ActionButton("Delete", outlined = true) { dialog = ProfileDialog.Delete(p) }
                     }
                 }
@@ -83,12 +87,12 @@ fun ProfilesScreen(vm: MainViewModel) {
     }
 
     when (val d = dialog) {
-        ProfileDialog.Create -> NameDialog("New layout", "", { dialog = null }) { vm.createProfile(it); dialog = null }
-        is ProfileDialog.Rename -> NameDialog("Rename layout", d.p.name, { dialog = null }) { vm.renameProfile(d.p.id, it); dialog = null }
+        ProfileDialog.Create -> NameDialog("New profile", "", { dialog = null }) { vm.createProfile(it); dialog = null }
+        is ProfileDialog.Rename -> NameDialog("Rename profile", d.p.name, { dialog = null }) { vm.renameProfile(d.p.id, it); dialog = null }
         is ProfileDialog.Delete -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("Delete \"${d.p.name}\"?") },
-            text = { Text("Its buttons and settings will be lost.") },
+            text = { Text("Its layout and analog settings will be lost.") },
             confirmButton = { TextButton(onClick = { vm.deleteProfile(d.p.id); dialog = null }, modifier = Modifier.testTag("confirmDelete")) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
         )
@@ -105,7 +109,7 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
         text = {
             Column {
                 OutlinedTextField(text, { text = it.take(ControllerProfile.MAX_NAME) }, singleLine = true, label = { Text("Name") }, modifier = Modifier.testTag("nameField"))
-                Text("Each layout needs its own name.", fontSize = TextSize.Small)
+                Text("Names must be unique.", fontSize = 10.sp)
             }
         },
         confirmButton = { TextButton(onClick = { onOk(text) }, enabled = text.isNotBlank(), modifier = Modifier.testTag("confirmName")) { Text("OK") } },

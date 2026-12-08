@@ -239,7 +239,7 @@ class SimpleHomeUiTest {
         rule.onNodeWithText("Not connected").assertIsDisplayed()
         rule.runOnIdle { assertEquals("opening the app does not connect", 0, hid.registerCalls) }
         rule.onNodeWithText("Connect").assertIsDisplayed()
-        rule.onNodeWithText("\"ZORIN\"", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("\"ZORIN\"").assertIsDisplayed()
         rule.onNodeWithTag("homeAction").performClick()
         rule.runOnIdle { assertEquals("no laptop known yet: Connect opens the laptop list", Screen.LAPTOPS, vm.screen.value) }
         rule.onNodeWithTag("laptopVisible").performScrollTo().performClick() // first time: pair from the laptop

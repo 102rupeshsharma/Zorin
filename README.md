@@ -70,7 +70,7 @@ sideways (landscape) by itself; when you leave the controller it turns back.
 
 > **Two or more laptops?** Pair each one once. After that, just turn on Bluetooth on the laptop you
 > want and tap **Connect**: the phone tries the laptop used last, then your other laptops, until one
-> answers. To pick one yourself, tap **Change PC or add a new one** under the Connect button:
+> answers. To pick one yourself, tap **Choose another laptop / pair a new one** under the Connect button:
 > a list of your paired laptops with a **Connect** button on each, **Search for laptops** to find and pair
 > a new one from the phone, and **Make this phone visible** to pair from the laptop instead.
 > A laptop that **does not answer** (its pairing broke, e.g. it removed ZORIN) gets a **Pair again** button.
@@ -245,7 +245,7 @@ controls with ZorinBridge). Up to 4 phones.
 1. Install **ZORIN** on both phones ([Download](#-download)).
 2. **Phone 1:** leave it on **P1** (start screen → **Player**). Nothing changes for a phone you already
    use: it stays "ZORIN" on the PC.
-3. **Phone 2:** open **Settings & help → Advanced settings** and tap **P2**. The phone is now called **"ZORIN P2"**.
+3. **Phone 2:** on the start screen tap **P2**. The phone is now called **"ZORIN P2"**.
 4. Pair **both** phones with the PC (Step 2 above, once for each phone). The PC lists **ZORIN** and
    **ZORIN P2**.
 
@@ -300,13 +300,13 @@ sends exactly **one** code, and every code is different:
 | ↘ Down Right | Button 15 | Button 19 |
 
 **First time only:**
-1. In the controller: **☰ → Settings → Advanced settings → Diagonal buttons for emulators → ON** (one setting for all layouts).
+1. In the controller: **☰ → Settings → Diagonal buttons for emulators → ON** (one setting for all layouts).
 2. **Pair again once:** Windows learns a controller's buttons when pairing. On the PC: **Bluetooth & devices
    → ZORIN → Remove device**, then pair again (Step 2) and **Connect**. Your existing emulator mappings
    stay: buttons 1-12 and the axes keep their numbers.
 
 **Every time you map controls:**
-1. **☰ → More tools → Emulator setup**. An orange **MAPPING MODE** bar appears at the bottom.
+1. **☰ → Mapping**. An orange **MAPPING MODE** bar appears at the bottom.
 2. In the emulator click a box (e.g. Circle Pad **Right**), then **drag the left joystick right** and let go.
    It shows **Axis 0+**; up-left shows **Button 12**. Do the same for all 8 boxes of the Circle Pad (left
    joystick) and the C-Stick (right joystick). Boxes filled before 3.10.1 that show the wrong sign (e.g.
@@ -342,22 +342,22 @@ set **Diagonal buttons for emulators** OFF and pair again once.
 | **Bridge: game reacts twice to one press / sees two controllers** | The game reads both ZORIN and the Xbox controller. In the game's settings pick the **Xbox** controller, or turn off its "generic / DirectInput controller" support. |
 | **PCSX2 does not react after using the Bridge** | Close ZorinBridge. If its window showed **Show ZORIN**, open it once, click **Show ZORIN**, then close it. |
 | **Bridge: game still sees nothing** | Start ZorinBridge and connect ZORIN **before** starting the game. Some games only look for controllers at start. |
-| **Two players: both phones show as "ZORIN" on the PC** | The second phone must be **P2** (Settings & help → Advanced settings → P2). If it was paired before you changed it, remove it on the PC and pair it again. |
+| **Two players: both phones show as "ZORIN" on the PC** | The second phone must be **P2** (start screen → Player → P2). If it was paired before you changed it, remove it on the PC and pair it again. |
 | **Two players: P1 and P2 swapped in a PC game** | Connect phone 1 first, then phone 2 (Windows numbers Xbox controllers in the order they appear). Or pick the controllers in the game's settings. |
 | **Two players: the P buttons are greyed out** | You can only change the player while not connected. Close the controller, disconnect, then pick P1/P2. |
 | **Mapping: Right shows "Axis 0-" / Down shows "Axis 1-" (all minus)** | Update to **3.10.1**: Azahar takes the first value it sees as the stick's rest position, and 3.10.0 jumped straight to full. Click those boxes again and drag. |
-| **Emulator diagonal boxes show the same "Axis 1-" twice** | Turn on **☰ → More tools → Emulator setup** while you fill the boxes (needs Diagonal buttons ON and pairing again once): [Mapping every stick direction](#-mapping-every-stick-direction-3ds-and-other-emulators). Or use **Set Analog Stick**. |
-| **"Mapping mode needs Diagonal buttons…"** | ☰ → Settings → Advanced settings → **Diagonal buttons for emulators → ON**, pair again once, then ☰ → More tools → Emulator setup. |
-| **The character only walks in 8 directions / can't walk slowly** | Mapping mode is still on (orange bar): ☰ → More tools → **Setup ON** to switch it off. Or the emulator's 8 boxes were filled one by one: use **Set Analog Stick** for a smooth stick. |
+| **Emulator diagonal boxes show the same "Axis 1-" twice** | Turn on **☰ → Mapping** while you fill the boxes (needs Diagonal buttons ON and pairing again once): [Mapping every stick direction](#-mapping-every-stick-direction-3ds-and-other-emulators). Or use **Set Analog Stick**. |
+| **"Mapping mode needs Diagonal buttons…"** | ☰ → Settings → **Diagonal buttons for emulators → ON**, pair again once, then ☰ → Mapping. |
+| **The character only walks in 8 directions / can't walk slowly** | Mapping mode is still on (orange bar): ☰ → **Map ON** to switch it off. Or the emulator's 8 boxes were filled one by one: use **Set Analog Stick** for a smooth stick. |
 | **After turning Diagonal buttons ON (or OFF) the controller does nothing** | Pair again once: on the PC remove ZORIN in Bluetooth & devices, pair, then Connect. |
 | **Two players: second phone does nothing in PCSX2** | Set **Controller Port 2** to DualShock 2 and bind its buttons with the second phone in your hand. |
 | **Character keeps moving after I let go of the stick** | Update to **3.2.0** or newer (fixed: the app now sends stick movement at a rate the Bluetooth link can carry, and "stop" always goes first). If it still happens, move the phone closer to the laptop and turn off other Bluetooth devices you aren't using. |
 | **Buttons feel slow / laggy** | Update to **3.2.0** or newer (touches go straight to Bluetooth, buttons never wait behind stick movement). USB 3 ports and hubs right next to a Bluetooth dongle can disturb it: use a USB 2 port or a short extension cable for the dongle. |
 | **Settings: buttons don't react, can't scroll** | Update to **3.2.0** or newer (fixed). |
 | **Stopped working after switching apps** | Go back to ZORIN: once you have tapped Connect, it reconnects by itself within a few seconds. Keep it open while playing. |
-| **It always connects to the same laptop / I can't see my other laptop** | Update to **3.6.1** or newer: **Connect** now tries the laptop used last, then every other paired laptop, until one answers (8 seconds each). Just switch on Bluetooth on the laptop you want and tap Connect. To pick one yourself: **Change PC or add a new one** → **Connect** next to it. A laptop that isn't in the list: **Search for laptops** (on the laptop keep Settings → Bluetooth & devices → Add device open), then **Pair & connect**. |
-| **PC says "ZORIN Connected", but the app says it cannot connect** | The laptop was paired as a plain **phone**, not as a game controller (happened with "Pair & connect" in 3.5.0-3.6.1). Update to **3.6.2**. Then on the laptop: Bluetooth & devices → **ZORIN** → **Remove device**, open **Add device**. On the phone: Choose your PC → **Connect** next to it → **Pair again** (or forget the laptop in the phone's Bluetooth settings and use **Pair & connect**). In `joy.cpl` it must show as a game controller. |
-| **"Cannot connect to RUPESH" / a laptop I used before never connects** | The pairing is broken on one side (usually the laptop removed ZORIN, but the phone still remembers the laptop). In **Choose your PC** tap **Connect** next to it: after 8 seconds the app shows **"… did not answer"**. On the laptop remove **ZORIN** in Bluetooth & devices (if listed) and open **Add device**, then tap **Pair again** on the phone and confirm the code on both screens. If the phone says to do it in Bluetooth settings: tap ⚙ next to the laptop → Unpair, come back, **Search for laptops** → **Pair & connect**. |
+| **It always connects to the same laptop / I can't see my other laptop** | Update to **3.6.1** or newer: **Connect** now tries the laptop used last, then every other paired laptop, until one answers (8 seconds each). Just switch on Bluetooth on the laptop you want and tap Connect. To pick one yourself: **Choose another laptop / pair a new one** → **Connect** next to it. A laptop that isn't in the list: **Search for laptops** (on the laptop keep Settings → Bluetooth & devices → Add device open), then **Pair & connect**. |
+| **PC says "ZORIN Connected", but the app says it cannot connect** | The laptop was paired as a plain **phone**, not as a game controller (happened with "Pair & connect" in 3.5.0-3.6.1). Update to **3.6.2**. Then on the laptop: Bluetooth & devices → **ZORIN** → **Remove device**, open **Add device**. On the phone: Choose a laptop → **Connect** next to it → **Pair again** (or forget the laptop in the phone's Bluetooth settings and use **Pair & connect**). In `joy.cpl` it must show as a game controller. |
+| **"Cannot connect to RUPESH" / a laptop I used before never connects** | The pairing is broken on one side (usually the laptop removed ZORIN, but the phone still remembers the laptop). In **Choose a laptop** tap **Connect** next to it: after 8 seconds the app shows **"… did not answer"**. On the laptop remove **ZORIN** in Bluetooth & devices (if listed) and open **Add device**, then tap **Pair again** on the phone and confirm the code on both screens. If the phone says to do it in Bluetooth settings: tap ⚙ next to the laptop → Unpair, come back, **Search for laptops** → **Pair & connect**. |
 | **Search finds nothing** | Allow **Nearby devices** when asked. On Android 9-11 also turn on **Location** (Android needs it for Bluetooth search). Keep the laptop's **Add device** window open while searching. |
 | **Connect says "Waiting for the laptop…" for a long time** | Turn Bluetooth on on the laptop. If the laptop was never paired, add **ZORIN** on the laptop (Step 2). After 20 seconds the button comes back so you can try again. |
 | **Gyro: small aim does nothing** | **Settings → Game dead-zone fix**: raise it a little. Camera creeps on its own? Lower it. |
@@ -368,7 +368,7 @@ set **Diagonal buttons for emulators** OFF and pair again once.
 
 ### Screens
 
-| Start screen (portrait) | Choose your PC | Connected |
+| Start screen (portrait) | Choose a laptop | Connected |
 |---|---|---|
 | <img src="docs/screenshots/01_home_connect.png" width="220"> | <img src="docs/screenshots/03_choose_laptop.png" width="220"> | <img src="docs/screenshots/02_home_connected.png" width="220"> |
 
@@ -427,7 +427,7 @@ Tap **☰** on top of the controller, then **Gyro OFF** to turn it **ON** (blue)
   (look up) or away (look down).
 - The right touch stick still works. While your thumb is on it, it wins; when you lift your thumb,
   the gyro takes over again.
-- **Settings** (controller → Settings → Advanced settings → Phone aim):
+- **Settings** (controller → Settings → Gyro aim):
   - **Gyro sensitivity:** higher means less phone movement for the same camera turn.
   - **Game dead-zone fix** (default 20%): most games ignore small stick movements. If small, slow
     aiming does nothing in your game, raise it. If the camera creeps when you barely move, lower it.
@@ -459,13 +459,13 @@ Everything here is **off until you turn it on**, so the controller works exactly
 
 | Feature | Where | What it does |
 |---|---|---|
-| **Turbo / Toggle** | ☰ → Move buttons → tap a button → **Press: Turbo / Toggle** | Turbo repeats the button while you hold it (speed: ☰ → Settings → Advanced settings → Turbo speed, 4–30 per second). Toggle: one tap holds it down, the next tap lets go (e.g. "hold to run"). A small orange dot marks these buttons. |
-| **Ghost mode** | ☰ → Settings → Fade buttons while playing | The buttons fade out while you play and light up when you touch the screen. |
-| **Button feel** | ☰ → Settings → Vibration and sound | Off / phone default / Light / Medium / Strong vibration on each press, and an optional click sound. |
-| **Analog L2/R2 + vibration** | ☰ → Settings → Advanced settings (all layouts) | Adds two analog triggers (L2 = Slider, R2 = Dial; your other mappings stay) and lets ZorinBridge send **game rumble** to the phone. Then turn on **Analog trigger feel**: touch L2/R2 near the top for a light press, lower down for a full press. **Pair again once** after switching (like Diagonal buttons). |
-| **Tilt steering** | ☰ → More tools → **Tilt to steer**, or Settings → Advanced settings | Turn the phone like a steering wheel: the left stick steers (racing games). Touching the left stick still wins. **Set centre**, full-lock angle, straight zone, invert. |
-| **Stats** | ☰ → More tools → **Speed info** | A small readout: reports per second, in-app delay, Wi-Fi ping, phone battery. |
-| **PC link over Wi-Fi** | ☰ → Settings → Advanced settings → PC link over Wi-Fi | Connects to **ZorinBridge 1.4** on the same Wi-Fi: rumble, ping and **mouse & keyboard** (☰ → **Mouse/Keys**: touchpad, keys, typing). Choose **Controller goes over: Wi-Fi** to play without Bluetooth (the Bridge shows the phone as an Xbox controller). |
+| **Turbo / Toggle** | Edit → tap a button → **Press: Turbo / Toggle** | Turbo repeats the button while you hold it (speed: ☰ → Settings → Turbo speed, 4–30 per second). Toggle: one tap holds it down, the next tap lets go (e.g. "hold to run"). A small orange dot marks these buttons. |
+| **Ghost mode** | ☰ → Settings → Ghost mode | The buttons fade out while you play and light up when you touch the screen. |
+| **Button feel** | ☰ → Settings → Button feel | Off / phone default / Light / Medium / Strong vibration on each press, and an optional click sound. |
+| **Analog L2/R2 + vibration** | ☰ → Settings (all layouts) | Adds two analog triggers (L2 = Slider, R2 = Dial; your other mappings stay) and lets ZorinBridge send **game rumble** to the phone. Then turn on **Analog trigger feel**: touch L2/R2 near the top for a light press, lower down for a full press. **Pair again once** after switching (like Diagonal buttons). |
+| **Tilt steering** | ☰ → **Tilt**, or Settings | Turn the phone like a steering wheel: the left stick steers (racing games). Touching the left stick still wins. **Set centre**, full-lock angle, straight zone, invert. |
+| **Stats** | ☰ → **Stats** | A small readout: reports per second, in-app delay, Wi-Fi ping, phone battery. |
+| **PC link over Wi-Fi** | ☰ → Settings → PC link over Wi-Fi | Connects to **ZorinBridge 1.4** on the same Wi-Fi: rumble, ping and **mouse & keyboard** (☰ → **Mouse/Keys**: touchpad, keys, typing). Choose **Controller goes over: Wi-Fi** to play without Bluetooth (the Bridge shows the phone as an Xbox controller). |
 | **PC key buttons** | Edit → + Button → **PC key** | A button that presses a PC key (Esc, Tab, Q, E, R, F, M, 1–4…) through the Wi-Fi link. |
 
 **Wi-Fi safety:** the first time a phone connects, ZorinBridge asks **Allow / Block**. Nothing a phone sends
@@ -561,16 +561,16 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download ZORIN for Android (v3.14.0, 3.0 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.14.0)**
+### **[⬇️ Download ZORIN for Android (v3.14.1, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.14.1)**
 
 Tap the link **on your Android phone**, open the downloaded file and tap **Install**. The installer must say
-**ZORIN** (version 3.14.0); if it shows an older version or says PadLink, you opened an old download: delete the
-old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.12 and 3.13 update in place: your layouts stay.
+**ZORIN** (version 3.14.1); if it shows an older version or says PadLink, you opened an old download: delete the
+old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.12 - 3.14 update in place: your loadouts stay.
 
 **Coming from PadLink?** Uninstall PadLink first (this version is signed differently, so it cannot install
 over it). Your loadouts start fresh.
 
-SHA-256: `24a464809a7843f5af061fae74dfabf037816098d1f73c8ac7ecae760401aba9`
+SHA-256: `28803667ca3e3604505e4129999d3253309d3fb555a15305d422aa371355b539`
 
 ### 💻 2. PC app: only for PC games and ports
 

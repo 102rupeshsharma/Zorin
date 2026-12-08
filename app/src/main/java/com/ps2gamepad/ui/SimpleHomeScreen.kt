@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,11 +40,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ps2gamepad.bluetooth.PhoneNameControl
 import com.ps2gamepad.ui.controller.ControllerPreview
 
+private val HomeTop = Color.Black // pure black: AMOLED pixels off
+private val HomeBottom = Color.Black
+private val CardTop = Color(0xFF1F2438)
+private val CardBottom = Color(0xFF161A28)
+private val CardLine = Color(0x33FFFFFF)
+
 /**
- * Start screen, PORTRAIT. 3.14.0 (beginner design): the status in plain words with ONE big button
- * (Connect, or Open Controller once connected), how it works in three steps while not connected,
- * the controller preview, and two clear menu rows. Expert options (players 2-4 etc.) are in
- * Settings & help → Advanced, not here.
+ * Start screen, PORTRAIT (3.3.0): one status in plain words with ONE button (Connect, or Open
+ * Controller once connected), a live preview of the controller, and quick tiles. Nothing connects
+ * until Connect is tapped. Advanced screens are under "More".
  */
 @Composable
 fun SimpleHomeScreen(vm: MainViewModel, actions: AppActions) {
@@ -51,125 +59,176 @@ fun SimpleHomeScreen(vm: MainViewModel, actions: AppActions) {
     val name by vm.phoneName.collectAsStateWithLifecycle()
     val profile by vm.activeProfile.collectAsStateWithLifecycle()
     vm.bondedHosts.collectAsStateWithLifecycle().value // recompose when the paired list changes
-    vm.profiles.collectAsStateWithLifecycle().value // ...or the last connection changes
+    val store by vm.profiles.collectAsStateWithLifecycle() // ...or the last connection / theme changes
 
     val connecting by vm.connectRequested.collectAsStateWithLifecycle()
+    val player by vm.player.collectAsStateWithLifecycle()
     val phoneName = name ?: PhoneNameControl.GAMEPAD_NAME
     val trying by vm.connectingTo.collectAsStateWithLifecycle()
     val st = simpleStatus(bt, perm, hid, vm.knownPc, phoneName, started = vm.started, connecting = connecting,
         trying = trying, otherLaptops = (vm.connectCandidates().size - 1).coerceAtLeast(0))
     BackHandler { actions.exit() }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag("home")) {
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(HomeTop, HomeBottom))).testTag("home"),
+    ) {
         // soft glow in the status colour behind the status card
         Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width * 0.5f, size.height * 0.25f)
-            drawCircle(Brush.radialGradient(listOf(st.severity.color.copy(alpha = 0.20f), Color.Transparent), center = c, radius = size.height * 0.6f),
-                radius = size.height * 0.6f, center = c)
+            drawCircle(
+                Brush.radialGradient(listOf(st.severity.color.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.3f), radius = size.height * 0.75f),
+                radius = size.height * 0.75f, center = Offset(size.width * 0.5f, size.height * 0.3f),
+            )
         }
+        // one portrait column: brand, status + the one button, name, controller preview, tiles
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(horizontal = 20.dp, vertical = 18.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ---- brand
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Brand.main), contentAlignment = Alignment.Center) {
-                    Text("Z", color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp)
-                }
-                Column {
-                    Text("ZORIN", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                    Text("Your phone is a game controller", color = Brand.TextSoft, fontSize = TextSize.Small)
-                }
-            }
-
-            // ---- status + the one main button
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brand.Card)
-                    .border(1.5.dp, st.severity.color.copy(alpha = 0.6f), RoundedCornerShape(26.dp)).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(16.dp).background(st.severity.color, CircleShape).border(3.dp, st.severity.color.copy(alpha = 0.3f), CircleShape))
-                    Text(st.title, color = Color.White, fontSize = TextSize.Hero, fontWeight = FontWeight.Black, lineHeight = 34.sp,
-                        modifier = Modifier.testTag("homeTitle"))
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF4C6FFF), Color(0xFF8E5CFF)))),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Z", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp) }
+                    Column {
+                        Text("ZORIN", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Phone controller for emulators & PC games", color = Palette.TextDim, fontSize = 12.sp)
+                    }
                 }
-                Text(st.help, color = Brand.TextSoft, fontSize = TextSize.Body, lineHeight = 24.sp, modifier = Modifier.testTag("homeHelp"))
-                if (st.action != SimpleAction.NONE_WAIT) {
-                    PrimaryButton(
-                        st.actionLabel, Modifier.fillMaxWidth().padding(top = 4.dp),
-                        brush = if (st.action == SimpleAction.OPEN_CONTROLLER) Brand.go else Brand.main, tag = "homeAction",
-                    ) {
-                        when (st.action) {
-                            SimpleAction.ALLOW_PERMISSION -> actions.requestPermissions()
-                            SimpleAction.TURN_ON_BLUETOOTH -> actions.enableBluetooth()
-                            SimpleAction.RETRY_SETUP -> vm.register()
-                            SimpleAction.MAKE_VISIBLE -> { vm.applyPhoneName(); actions.makeDiscoverable() }
-                            SimpleAction.CONNECT_PC -> vm.connectKnownPc()
-                            // no PC known (none yet, or several paired): let the user pick one
-                            SimpleAction.CONNECT -> if (vm.knownPc == null) vm.navigate(Screen.LAPTOPS) else vm.connectNow()
-                            SimpleAction.OPEN_CONTROLLER -> vm.openController()
-                            SimpleAction.NONE_WAIT -> Unit
+
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                        .background(Brush.verticalGradient(listOf(CardTop, CardBottom)))
+                        .border(1.dp, Brush.linearGradient(listOf(st.severity.color.copy(alpha = 0.7f), CardLine)), RoundedCornerShape(24.dp))
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier.size(18.dp).background(Brush.radialGradient(listOf(st.severity.color, st.severity.color.copy(alpha = 0.35f))), CircleShape)
+                                .border(3.dp, st.severity.color.copy(alpha = 0.25f), CircleShape),
+                        )
+                        Text(st.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("homeTitle"))
+                    }
+                    Text(st.help, color = Color(0xFFB7BCCB), fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.testTag("homeHelp"))
+                    if (st.action != SimpleAction.NONE_WAIT) {
+                        Spacer(Modifier.height(4.dp))
+                        GradientButton(
+                            st.actionLabel,
+                            if (st.action == SimpleAction.OPEN_CONTROLLER) listOf(Color(0xFF22C55E), Color(0xFF16A34A))
+                            else listOf(Color(0xFF4C6FFF), Color(0xFF8E5CFF)),
+                            Modifier.fillMaxWidth().testTag("homeAction"),
+                        ) {
+                            when (st.action) {
+                                SimpleAction.ALLOW_PERMISSION -> actions.requestPermissions()
+                                SimpleAction.TURN_ON_BLUETOOTH -> actions.enableBluetooth()
+                                SimpleAction.RETRY_SETUP -> vm.register()
+                                SimpleAction.MAKE_VISIBLE -> { vm.applyPhoneName(); actions.makeDiscoverable() }
+                                SimpleAction.CONNECT_PC -> vm.connectKnownPc()
+                                // no laptop known (none yet, or several paired): let the user pick one
+                                SimpleAction.CONNECT -> if (vm.knownPc == null) vm.navigate(Screen.LAPTOPS) else vm.connectNow()
+                                SimpleAction.OPEN_CONTROLLER -> vm.openController()
+                                SimpleAction.NONE_WAIT -> Unit
+                            }
                         }
                     }
-                }
-                if (st.action != SimpleAction.ALLOW_PERMISSION && st.action != SimpleAction.TURN_ON_BLUETOOTH && st.action != SimpleAction.NONE_WAIT || hid.isConnected) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { vm.navigate(Screen.LAPTOPS) }
-                            .padding(vertical = 10.dp, horizontal = 4.dp).testTag("homePairNew"),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(PAIR_NEW_LINK, color = Brand.Link, fontSize = TextSize.Body, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Chevron(color = Brand.Link)
+                    if (st.action != SimpleAction.ALLOW_PERMISSION && st.action != SimpleAction.TURN_ON_BLUETOOTH && st.action != SimpleAction.NONE_WAIT || hid.isConnected) {
+                        Text(
+                            "Choose another laptop / pair a new one",
+                            color = Color(0xFF9DB0FF), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.navigate(Screen.LAPTOPS) }
+                                .padding(vertical = 4.dp, horizontal = 2.dp).testTag("homePairNew"),
+                        )
                     }
                 }
-                Hint("On your PC this phone is called \"$phoneName\".", tag = "homeName")
-            }
 
-            // ---- how it works, while not connected
-            if (!hid.isConnected) HowItWorks()
-
-            // ---- the controller, and the two places to go from here
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.Card)
-                    .clickable { vm.navigate(Screen.CUSTOMIZE) }.padding(16.dp).testTag("homePreview"),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your controller", color = Brand.Text, fontSize = TextSize.Heading, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                    Text(profile.name, color = Brand.TextSoft, fontSize = TextSize.Small, maxLines = 1)
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0x14FFFFFF)).padding(horizontal = 14.dp, vertical = 7.dp).testTag("homeName"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(8.dp).background(Color(0xFF4C6FFF), CircleShape))
+                    Text("Shown on your PC as", color = Palette.TextDim, fontSize = 12.sp)
+                    Text("\"$phoneName\"", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                ControllerPreview(vm.input, profile, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)))
+                PlayerPicker(player, enabled = !hid.isConnected) { vm.setPlayer(it) }
             }
-            MenuRow("Change how it looks", "Button size, colours, joystick sensitivity", "homeCustomize", Brand.Green) { vm.navigate(Screen.CUSTOMIZE) }
-            MenuRow("Settings & help", "My layouts, test my buttons, advanced settings", "homeMore", Brand.Amber) { vm.navigate(Screen.DASHBOARD) }
+
+            // ------------------------------------------------ controller preview + tiles
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                        .background(Brush.verticalGradient(listOf(CardTop, CardBottom)))
+                        .border(1.dp, CardLine, RoundedCornerShape(24.dp))
+                        .clickable { vm.navigate(Screen.CUSTOMIZE) }
+                        .padding(14.dp)
+                        .testTag("homePreview"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Your controller", color = Palette.TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Box(Modifier.background(Color(0xFF4C6FFF), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                            Text(profile.appearance.buttonStyle.label + " buttons", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    ControllerPreview(vm.input, profile, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)))
+                    Text("Profile: ${profile.name}", color = Palette.TextDim, fontSize = 11.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeTile("Customize", "Size · opacity", Color(0xFF22C55E), Modifier.weight(1f).testTag("homeCustomize")) { vm.navigate(Screen.CUSTOMIZE) }
+                    HomeTile("More", "Profiles", Color(0xFFF59E0B), Modifier.weight(1f).testTag("homeMore")) { vm.navigate(Screen.DASHBOARD) }
+                }
+            }
         }
     }
 }
 
-/** The link under the main button (also used by tests). */
-const val PAIR_NEW_LINK = "Change PC or add a new one"
-
-/** Three numbered steps, so a first-time user knows what to do. */
+/** Two phones on one PC: each phone picks its player (P1 keeps the old names, P2 is "ZORIN P2"). */
 @Composable
-private fun HowItWorks() {
+private fun PlayerPicker(player: Int, enabled: Boolean, onPick: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("playerPicker")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Player", color = Palette.TextDim, fontSize = 12.sp, modifier = Modifier.padding(end = 2.dp))
+            for (n in 1..com.ps2gamepad.bluetooth.PlayerSlot.MAX) {
+                val on = n == player
+                Text(
+                    "P$n", color = if (on) Color.White else Color(0xFFB7BCCB).copy(alpha = if (enabled) 1f else 0.5f),
+                    fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (on) Color(0xFF4C6FFF) else Color(0x14FFFFFF))
+                        .clickable(enabled = enabled) { onPick(n) }
+                        .padding(horizontal = 14.dp, vertical = 7.dp).testTag("player_$n"),
+                )
+            }
+        }
+        Text(
+            if (enabled) "Two phones on one PC? Make the second phone P2." else "Disconnect to change the player.",
+            color = Palette.TextDim, fontSize = 11.sp, modifier = Modifier.testTag("playerHint"),
+        )
+    }
+}
+
+@Composable
+private fun GradientButton(text: String, colors: List<Color>, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(56.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(colors)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+@Composable
+private fun HomeTile(title: String, subtitle: String, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brand.Card).padding(18.dp).testTag("homeSteps"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.clip(RoundedCornerShape(18.dp))
+            .background(Brush.verticalGradient(listOf(CardTop, CardBottom)))
+            .border(1.dp, CardLine, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("How it works", color = Brand.Text, fontSize = TextSize.Heading, fontWeight = FontWeight.ExtraBold)
-        Step(1, "Turn on Bluetooth on your PC.")
-        Step(2, "Tap Connect and choose your PC. The first time, confirm the code on both screens.")
-        Step(3, "Tap Open Controller and play. Keep this app open while you play.")
-    }
-}
-
-@Composable
-private fun Step(n: Int, text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(28.dp).background(Brand.main, CircleShape), contentAlignment = Alignment.Center) {
-            Text("$n", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
-        }
-        Text(text, color = Brand.TextSoft, fontSize = TextSize.Body, lineHeight = 23.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.width(26.dp).height(4.dp).background(accent, RoundedCornerShape(50)))
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Palette.TextDim, fontSize = 10.sp, maxLines = 1)
     }
 }

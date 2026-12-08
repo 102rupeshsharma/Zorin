@@ -184,12 +184,12 @@ fun ControllerScreen(vm: MainViewModel) {
         MenuButton(player, connected, Modifier.align(Alignment.TopCenter).padding(top = 6.dp).alpha(if (faded) 0.35f else 1f)) {
             vm.input.releaseAll(); showMenu = true
         }
-        // 3.14.0: with "controller over Wi-Fi" the presses use Wi-Fi only while ZorinBridge is connected
+        // 3.14.1: with "controller over Wi-Fi" the presses use Wi-Fi only while ZorinBridge is connected
         if (statsOn) StatsHud(vm, wifiCtl && link.connected, link, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp))
         if (!connected) {
             Text(
-                "NOT CONNECTED: presses do not reach the PC",
-                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                "NOT CONNECTED - inputs are not reaching the PC",
+                color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 42.dp).testTag("notConnectedBanner")
                     .background(Palette.Bad.copy(alpha = 0.85f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
             )
@@ -798,7 +798,7 @@ private fun MapChip(text: String, on: Boolean, tag: String, fontSize: androidx.c
     Text(
         text, color = Color.White, fontSize = fontSize, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
         modifier = Modifier.background(if (on) Palette.Info else Color(0xFF2A2F3A), RoundedCornerShape(50)).clickable(onClick = onClick)
-            .padding(horizontal = if (fontSize.value >= 13f) 12.dp else 9.dp, vertical = if (fontSize.value >= 13f) 7.dp else 4.dp).testTag(tag),
+            .padding(horizontal = 9.dp, vertical = 4.dp).testTag(tag),
     )
 }
 
@@ -810,12 +810,12 @@ private fun faceLabelsHint(fl: FaceLabels) = when (fl) {
 }
 
 @Composable
-private fun SmallChipButton(text: String, big: Boolean = false, onClick: () -> Unit) {
+private fun SmallChipButton(text: String, onClick: () -> Unit) {
     val neu = LocalNeu.current
     Text(
-        text, color = neu.text, fontSize = if (big) 15.sp else 11.sp, fontWeight = if (big) FontWeight.Bold else FontWeight.Normal,
+        text, color = neu.text, fontSize = 11.sp,
         modifier = Modifier.background(neu.chip, RoundedCornerShape(50)).clickable(onClick = onClick)
-            .padding(horizontal = if (big) 14.dp else 10.dp, vertical = if (big) 8.dp else 4.dp).testTag("chip_$text"),
+            .padding(horizontal = 10.dp, vertical = 4.dp).testTag("chip_$text"),
     )
 }
 
@@ -826,7 +826,7 @@ private fun LiveOverlay(vm: MainViewModel, modifier: Modifier) {
     val pointers by vm.input.activePointers.collectAsStateWithLifecycle()
     val last by vm.input.lastReport.collectAsStateWithLifecycle()
     Column(modifier.background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(6.dp)) {
-        val t = 12.sp
+        val t = 9.sp
         Text(HidReportManager.describe(pad), color = Color(0xFFB8F5C8), fontSize = t, fontFamily = FontFamily.Monospace)
         Text("pointers=$pointers", color = Color(0xFFB8F5C8), fontSize = t, fontFamily = FontFamily.Monospace)
         Text("last: " + (last?.let { "01 " + HidReportManager.toHex(it) } ?: "-"), color = Color(0xFFB8F5C8), fontSize = t, fontFamily = FontFamily.Monospace)
@@ -843,206 +843,189 @@ private fun ControllerSettingsPanel(vm: MainViewModel, profile: ControllerProfil
     val store by vm.profiles.collectAsStateWithLifecycle()
     val a = profile.appearance
     val neu = LocalNeu.current
-    val x = profile.extras
     Column(
-        modifier.width(440.dp).padding(vertical = 24.dp)
-            .background(neu.panel, RoundedCornerShape(22.dp))
-            .border(1.dp, neu.labelDim.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
+        modifier.width(400.dp).padding(vertical = 40.dp)
+            .background(neu.panel, RoundedCornerShape(18.dp))
+            .border(1.dp, neu.labelDim.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
             // Being a pointer-input node makes the whole panel a touch target, so touches on it never
             // reach the controls behind it. It must NOT consume: a real finger always moves a little,
             // and consumed moves made every chip, switch, slider and the scroll cancel (3.1.1 fix).
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .verticalScroll(androidx.compose.foundation.rememberScrollState()) // short screens: nothing is cut off
-            .padding(18.dp)
+            .padding(16.dp)
             .testTag("controllerSettings"),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Settings", color = neu.text, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                Text("Saved to this layout: ${profile.name}", color = neu.textDim, fontSize = 14.sp, modifier = Modifier.testTag("settingsLayoutName"))
+                Text("Controller settings", color = neu.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Saved to this layout: ${profile.name}", color = neu.textDim, fontSize = 11.sp, modifier = Modifier.testTag("settingsLayoutName"))
             }
-            PanelChipButton("Close") { onClose() }
+            SmallChipButton("Close") { onClose() }
         }
-
-        // ---------------------------------------------------------------- basic (3.14.0: what everyone may change)
-        PanelTitle("How the buttons look")
         // 3.7.0: every choice is a tile that draws the real button, and the controller behind updates live
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Button style", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (st in ButtonStyle.entries) StylePreviewTile(
-                st.label, "", st, a.faceLabels, a.buttonStyle == st, "style_${st.name}", width = 92.dp,
+                st.label, "", st, a.faceLabels, a.buttonStyle == st, "style_${st.name}",
             ) { vm.updateAppearance { it.copy(buttonStyle = st) } }
         }
-        PanelHint(a.buttonStyle.hint)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(a.buttonStyle.hint, color = neu.textDim, fontSize = 11.sp)
+        Text("Face buttons", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (fl in FaceLabels.entries) StylePreviewTile(
-                faceLabelsHint(fl), "", a.buttonStyle, fl, a.faceLabels == fl, "faces_${fl.name}", cluster = true, width = 124.dp,
+                faceLabelsHint(fl), "", a.buttonStyle, fl, a.faceLabels == fl, "faces_${fl.name}", cluster = true, width = 112.dp,
             ) { vm.updateAppearance { it.copy(faceLabels = fl) } }
         }
-        PanelHint("Only the letters change. The PC sees the same buttons, so your game settings keep working.")
-
-        PanelTitle("Size and visibility")
-        SettingSlider("Button visibility", a.buttonOpacity, 0.2f..1f, "set_opacity") { v -> vm.updateAppearance { it.copy(buttonOpacity = v) } }
-        SettingSlider("Button size", a.buttonScale, 0.6f..1.6f, "set_buttonSize") { v -> vm.updateAppearance { it.copy(buttonScale = v) } }
+        Text("Only the labels change: the buttons send the same signals, so emulator bindings stay.", color = neu.textDim, fontSize = 11.sp)
+        // 3.8.0: show / hide controls in this layout (e.g. no L2 / R2)
+        Text("Buttons on screen", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        val faceNames = (0..3).associate { ControlId.FACE_BUTTONS[it] to FaceColors.text(a.faceLabels, it) }
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (id in ControlId.editable) {
+                val shown = !a.isHidden(id)
+                MapChip((if (shown) "✓ " else "") + (faceNames[id] ?: id.label), shown, "show_${id.name}") { vm.setControlHidden(id, shown) }
+            }
+        }
+        Text("Tap to hide or show. Hidden controls are not drawn and cannot be pressed. Each layout keeps its own choice.", color = neu.textDim, fontSize = 11.sp)
+        // 3.9.0: diagonal buttons (all layouts, opt-in)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Diagonal buttons for emulators", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            MapChip(if (store.diagonalButtons) "ON" else "OFF", store.diagonalButtons, "set_diagonals") { vm.setDiagonalButtons(!store.diagonalButtons) }
+        }
+        Text(
+            "Gives each stick diagonal its own button for emulators with Up-Left / Up-Right / Down-Left / Down-Right slots " +
+                "(e.g. 3DS): left ↖ ↗ ↙ ↘ = Button 12-15, right ↖ ↗ ↙ ↘ = Button 16-19. Your other mappings stay. " +
+                "All layouts. After switching: on the PC remove ZORIN and pair again once, then Connect. " +
+                "Then in Edit set a stick direction button to Own button.",
+            color = neu.textDim, fontSize = 11.sp, modifier = Modifier.testTag("diagonalsHint"),
+        )
+        val g = profile.gyroAim
+        Text("Gyro aim" + if (g.enabled) " (ON)" else " (OFF: turn on with Gyro in the ☰ menu)", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Turn the phone to aim: how fast you turn = how fast the camera turns. Stop and it stops.", color = neu.textDim, fontSize = 11.sp)
+        SettingSlider("Gyro sensitivity", g.sensitivity, 0.25f..4f, "set_gyroSens") { v -> vm.updateGyroAim { it.copy(sensitivity = v) } }
+        SettingSlider("Game dead-zone fix", g.gameDeadZone, 0f..0.4f, "set_gyroDz") { v -> vm.updateGyroAim { it.copy(gameDeadZone = v) } }
+        Text("Small, slow aim does nothing? Raise this. Camera creeps when you barely move? Lower it.", color = neu.textDim, fontSize = 11.sp)
+        SettingSlider("Up/down speed", g.verticalScale, 0.5f..1.5f, "set_gyroVert") { v -> vm.updateGyroAim { it.copy(verticalScale = v) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MapChip("Invert up/down", g.invertY, "set_gyroInvY") { vm.updateGyroAim { it.copy(invertY = !it.invertY) } }
+            MapChip("Invert left/right", g.invertX, "set_gyroInvX") { vm.updateGyroAim { it.copy(invertX = !it.invertX) } }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Battery saver", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("ON: 60 Hz screen and fewer stick updates (buttons stay instant). Brightness stays yours.", color = neu.textDim, fontSize = 11.sp)
+            }
+            androidx.compose.material3.Switch(checked = saver, onCheckedChange = { vm.setBatterySaver(it) }, modifier = Modifier.testTag("set_saver"))
+        }
+        SettingSlider("Opacity (all controls)", a.buttonOpacity, 0.2f..1f, "set_opacity") { v -> vm.updateAppearance { it.copy(buttonOpacity = v) } }
+        SettingSlider("Button size (all buttons)", a.buttonScale, 0.6f..1.6f, "set_buttonSize") { v -> vm.updateAppearance { it.copy(buttonScale = v) } }
         SettingSlider("Joystick size", a.stickScale, 0.6f..1.6f, "set_stickSize") { v -> vm.updateAppearance { it.copy(stickScale = v) } }
-        PanelChipButton("Reset size & opacity") {
+        SmallChipButton("Reset size & opacity") {
             vm.updateAppearance { it.copy(buttonOpacity = 1f, buttonScale = 1f, stickScale = 1f) }
         }
-
-        // Per-joystick sensitivity (same values as Change how it looks → Joysticks, saved to this layout)
-        PanelTitle("Joystick sensitivity")
-        PanelHint("100 % is normal. Higher = full speed with a smaller thumb move.")
+        // Per-joystick sensitivity (same values as Customize -> Analog, saved to this layout)
+        Text("Joystick sensitivity", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        Text("100 % = normal. Higher = the stick reaches full tilt with a shorter thumb move. Each stick has its own value.", color = neu.textDim, fontSize = 11.sp)
         for (s in Stick.entries) {
             val name = if (s == Stick.LEFT) "Left joystick" else "Right joystick"
             SettingSlider(name, profile.stick(s).sensitivity, STICK_SENS_RANGE, "set_sens_${s.name}") { v ->
                 vm.updateStick(s) { it.copy(sensitivity = v) }
             }
         }
-        PanelChipButton("Reset joystick sensitivity") {
+        SmallChipButton("Reset joystick sensitivity") {
             Stick.entries.forEach { s -> vm.updateStick(s) { it.copy(sensitivity = 1f) } }
         }
-
-        PanelTitle("Vibration and sound")
-        val vibrates = profile.appearance.haptics
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PanelChip("Off", !vibrates, "haptic_OFF") { vm.updateAppearance { it.copy(haptics = false) } }
-            for (l in com.ps2gamepad.model.HapticLevel.entries) PanelChip(l.label, vibrates && x.hapticLevel == l, "haptic_${l.name}") {
-                if (!vibrates) vm.updateAppearance { it.copy(haptics = true) }
-                vm.updateExtras { it.copy(hapticLevel = l) }
-            }
-        }
-        PanelHint("How strongly the phone vibrates when you press a button.")
-        PanelToggle("Click sound", x.pressSound, "set_clickSound") { on -> vm.updateExtras { it.copy(pressSound = on) } }
-
-        PanelToggle("Fade buttons while playing", x.ghostMode, "set_ghost") { on -> vm.updateExtras { it.copy(ghostMode = on) } }
-        PanelHint("The buttons fade after a moment and come back when you touch the screen. Good on small screens.")
-        if (x.ghostMode) SettingSlider("Faded visibility", x.ghostOpacity, com.ps2gamepad.model.PlayExtras.MIN_GHOST_OPACITY..0.6f, "set_ghostOpacity") { v ->
-            vm.updateExtras { it.copy(ghostOpacity = v) }
-        }
-
-        PanelToggle("Battery saver", saver, "set_saver") { vm.setBatterySaver(it) }
-        PanelHint("Uses less battery: a calmer screen and fewer joystick updates. Buttons stay instant.")
-
-        // ---------------------------------------------------------------- advanced (folded away)
-        com.ps2gamepad.ui.AdvancedSection(
-            tag = "settingsAdvanced",
-            warning = "For experienced users. Some of these change what the PC sees: after switching them you must remove the phone " +
-                "on the PC and add it again.",
-        ) { AdvancedControllerSettings(vm, profile, store) }
+        ExtraSettings(vm, profile, store)
     }
 }
 
-@Composable private fun PanelTitle(t: String) =
-    Text(t, color = LocalNeu.current.text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp))
+/** 3.12.0 settings (below the older ones, so nothing above moves). Per layout unless it says "all layouts". */
+@Composable
+private fun ExtraSettings(vm: MainViewModel, profile: ControllerProfile, store: com.ps2gamepad.model.ProfileStore) {
+    val neu = LocalNeu.current
+    val x = profile.extras
+    @Composable fun Title(t: String) = Text(t, color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    @Composable fun Hint(t: String, tag: String = "") = Text(t, color = neu.textDim, fontSize = 11.sp, modifier = if (tag.isEmpty()) Modifier else Modifier.testTag(tag))
+    @Composable fun Toggle(title: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) =
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange, modifier = Modifier.testTag(tag))
+        }
 
-@Composable private fun PanelHint(t: String, tag: String = "") =
-    Text(t, color = Color(0xFFC3C8D6), fontSize = 14.sp, lineHeight = 20.sp, modifier = if (tag.isEmpty()) Modifier else Modifier.testTag(tag))
-
-@Composable private fun PanelToggle(title: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) =
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = LocalNeu.current.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange, modifier = Modifier.testTag(tag))
+    // ---- ghost mode
+    Toggle("Ghost mode", x.ghostMode, "set_ghost") { on -> vm.updateExtras { it.copy(ghostMode = on) } }
+    Hint("The buttons fade out while you play and light up again when you touch the screen. Great on small screens.")
+    if (x.ghostMode) SettingSlider("Faded opacity", x.ghostOpacity, com.ps2gamepad.model.PlayExtras.MIN_GHOST_OPACITY..0.6f, "set_ghostOpacity") { v ->
+        vm.updateExtras { it.copy(ghostOpacity = v) }
     }
 
-/**
- * Expert settings (3.14.0: folded away behind "Advanced settings"). Per layout unless it says "all layouts".
- */
-@Composable
-private fun AdvancedControllerSettings(vm: MainViewModel, profile: ControllerProfile, store: com.ps2gamepad.model.ProfileStore) {
-    val a = profile.appearance
-    val x = profile.extras
-    val neu = LocalNeu.current
-
-    // 3.8.0: show / hide controls in this layout (e.g. no L2 / R2)
-    PanelTitle("Buttons on screen")
-    val faceNames = (0..3).associate { ControlId.FACE_BUTTONS[it] to FaceColors.text(a.faceLabels, it) }
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        for (id in ControlId.editable) {
-            val shown = !a.isHidden(id)
-            PanelChip((if (shown) "✓ " else "") + (faceNames[id] ?: id.label), shown, "show_${id.name}") { vm.setControlHidden(id, shown) }
+    // ---- button feel
+    Title("Button feel")
+    val vibrates = profile.appearance.haptics
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        MapChip("Off", !vibrates, "haptic_OFF") { vm.updateAppearance { it.copy(haptics = false) } }
+        for (l in com.ps2gamepad.model.HapticLevel.entries) MapChip(l.label, vibrates && x.hapticLevel == l, "haptic_${l.name}") {
+            if (!vibrates) vm.updateAppearance { it.copy(haptics = true) }
+            vm.updateExtras { it.copy(hapticLevel = l) }
         }
     }
-    PanelHint("Tap to hide or show a button. Hidden buttons cannot be pressed. Each layout keeps its own choice.")
-
-    // turbo
-    Text("Turbo speed: ${x.turboHz} presses per second", color = neu.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Hint("Vibration on each press. Light / Medium / Strong are made by ZORIN; Phone default is the phone's own key click.")
+    Toggle("Click sound", x.pressSound, "set_clickSound") { on -> vm.updateExtras { it.copy(pressSound = on) } }
+    Text("Turbo speed: ${x.turboHz} presses per second", color = neu.text, fontSize = 13.sp)
     Slider(
         value = x.turboHz.toFloat(),
         valueRange = com.ps2gamepad.model.PlayExtras.MIN_TURBO_HZ.toFloat()..com.ps2gamepad.model.PlayExtras.MAX_TURBO_HZ.toFloat(),
         onValueChange = { v -> vm.updateExtras { it.copy(turboHz = v.toInt()) } }, modifier = Modifier.testTag("set_turboHz"),
     )
-    PanelHint("To make a button Turbo or Toggle: ☰ → Move buttons, tap the button, then Press: Turbo / Toggle.")
+    Hint("Make a button Turbo or Toggle in Edit: tap the button, then Press: Turbo / Toggle.")
 
-    // gyro aim
-    val g = profile.gyroAim
-    PanelTitle("Phone aim" + if (g.enabled) " (on)" else " (off: turn on in ☰ → More tools)")
-    PanelHint("Turn the phone to aim: how fast you turn = how fast the camera turns. Stop and it stops.")
-    SettingSlider("Aim speed", g.sensitivity, 0.25f..4f, "set_gyroSens") { v -> vm.updateGyroAim { it.copy(sensitivity = v) } }
-    SettingSlider("Game dead-zone fix", g.gameDeadZone, 0f..0.4f, "set_gyroDz") { v -> vm.updateGyroAim { it.copy(gameDeadZone = v) } }
-    PanelHint("Small, slow aim does nothing? Raise this. Camera creeps when you barely move? Lower it.")
-    SettingSlider("Up/down speed", g.verticalScale, 0.5f..1.5f, "set_gyroVert") { v -> vm.updateGyroAim { it.copy(verticalScale = v) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PanelChip("Invert up/down", g.invertY, "set_gyroInvY") { vm.updateGyroAim { it.copy(invertY = !it.invertY) } }
-        PanelChip("Invert left/right", g.invertX, "set_gyroInvX") { vm.updateGyroAim { it.copy(invertX = !it.invertX) } }
+    // ---- analog triggers + vibration (all layouts)
+    Title("Analog L2/R2 + vibration (all layouts)")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("For PC games and emulators", color = neu.textDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        MapChip(if (store.advancedController) "ON" else "OFF", store.advancedController, "set_advanced") { vm.setAdvancedController(!store.advancedController) }
     }
+    Hint(
+        "Adds two analog triggers (L2 = Slider, R2 = Dial: bind them in the emulator; your other mappings stay) and lets " +
+            "ZorinBridge send game rumble to the phone. After switching: on the PC remove ZORIN and pair again once, then Connect.",
+        "advancedHint",
+    )
+    Toggle("Analog trigger feel (this layout)", x.analogTriggers, "set_analogFeel") { on -> vm.updateExtras { it.copy(analogTriggers = on) } }
+    Hint(
+        if (store.advancedController || store.pcLink.wifiController) "Touch L2 / R2 near the top for a light press, lower down for a full press; slide to change it."
+        else "Needs Analog L2/R2 + vibration ON (or the controller over Wi-Fi).",
+    )
+    SettingSlider("Game vibration strength", store.rumbleStrength, 0f..1f, "set_rumble") { v -> vm.setRumbleStrength(v) }
+    Hint("Games vibrate the phone through ZorinBridge (Xbox mode). 0 % = never.")
 
     // ---- tilt steering
     if (vm.gyroAvailable) {
         val t = x.tilt
-        PanelToggle("Tilt to steer (left joystick)", t.enabled, "set_tilt") { on -> vm.setTiltEnabled(on) }
-        PanelHint("Turn the phone like a steering wheel (racing games). Touching the left joystick still wins.")
+        Toggle("Tilt steering (left stick)", t.enabled, "set_tilt") { on -> vm.setTiltEnabled(on) }
+        Hint("Turn the phone like a steering wheel to steer (racing games). Touching the left stick still wins. Also in ☰ → Tilt.")
         if (t.enabled) {
-            Text("Full lock at ${t.maxAngle.toInt()}° of tilt", color = neu.text, fontSize = 15.sp)
+            Text("Full lock at ${t.maxAngle.toInt()}° of tilt", color = neu.text, fontSize = 13.sp)
             Slider(value = t.maxAngle, valueRange = 10f..60f, modifier = Modifier.testTag("set_tiltMax"),
                 onValueChange = { v -> vm.updateExtras { it.copy(tilt = it.tilt.copy(maxAngle = v)) } })
-            Text("Straight zone ±${"%.1f".format(t.deadZone)}°", color = neu.text, fontSize = 15.sp)
+            Text("Straight zone ±${"%.1f".format(t.deadZone)}°", color = neu.text, fontSize = 13.sp)
             Slider(value = t.deadZone, valueRange = 0f..10f, modifier = Modifier.testTag("set_tiltDz"),
                 onValueChange = { v -> vm.updateExtras { it.copy(tilt = it.tilt.copy(deadZone = v)) } })
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PanelChip("Set centre (hold the phone straight)", false, "set_tiltCentre") { vm.calibrateTiltCenter() }
-                PanelChip("Invert", t.invert, "set_tiltInvert") { vm.updateExtras { it.copy(tilt = it.tilt.copy(invert = !it.tilt.invert)) } }
+                MapChip("Set centre (hold the phone straight)", false, "set_tiltCentre") { vm.calibrateTiltCenter() }
+                MapChip("Invert", t.invert, "set_tiltInvert") { vm.updateExtras { it.copy(tilt = it.tilt.copy(invert = !it.tilt.invert)) } }
             }
         }
     }
 
-    // 3.9.0: diagonal buttons (all layouts, opt-in)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Diagonal buttons for emulators", color = neu.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-        PanelChip(if (store.diagonalButtons) "ON" else "OFF", store.diagonalButtons, "set_diagonals") { vm.setDiagonalButtons(!store.diagonalButtons) }
-    }
-    PanelHint(
-        "Gives each joystick diagonal its own button, for emulators with Up-Left / Up-Right / Down-Left / Down-Right slots " +
-            "(e.g. 3DS): left ↖ ↗ ↙ ↘ = Button 12-15, right ↖ ↗ ↙ ↘ = Button 16-19. All layouts. After switching: on the PC " +
-            "remove ZORIN and add it again, then Connect.",
-        "diagonalsHint",
-    )
-
-    // ---- analog triggers + vibration (all layouts)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Analog L2/R2 + vibration", color = neu.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-        PanelChip(if (store.advancedController) "ON" else "OFF", store.advancedController, "set_advanced") { vm.setAdvancedController(!store.advancedController) }
-    }
-    PanelHint(
-        "For PC games and emulators: adds two analog triggers and lets ZorinBridge send game vibration to the phone. All layouts. " +
-            "After switching: on the PC remove ZORIN and add it again, then Connect.",
-        "advancedHint",
-    )
-    PanelToggle("Analog trigger feel (this layout)", x.analogTriggers, "set_analogFeel") { on -> vm.updateExtras { it.copy(analogTriggers = on) } }
-    PanelHint(
-        if (store.advancedController || store.pcLink.wifiController) "Touch L2 / R2 near the top for a light press, lower down for a full press."
-        else "Needs Analog L2/R2 + vibration ON (or the controller over Wi-Fi).",
-    )
-    SettingSlider("Game vibration strength", store.rumbleStrength, 0f..1f, "set_rumble") { v -> vm.setRumbleStrength(v) }
-    PanelHint("Games vibrate the phone through ZorinBridge. 0 % = never.")
-
     // ---- PC link over Wi-Fi (all layouts)
     val link by vm.linkState.collectAsStateWithLifecycle()
     val pl = store.pcLink
-    PanelToggle("PC link over Wi-Fi (all layouts)", pl.enabled, "set_pcLink") { on -> vm.updatePcLink { it.copy(enabled = on) } }
-    PanelHint("Only with the ZorinBridge app on the PC (same Wi-Fi): game vibration, ping, mouse & keyboard.")
+    Toggle("PC link over Wi-Fi (all layouts)", pl.enabled, "set_pcLink") { on -> vm.updatePcLink { it.copy(enabled = on) } }
+    Hint("Connects to ZorinBridge on the PC over the same Wi-Fi: game rumble, ping, mouse & keyboard (☰ → Mouse/Keys).")
     if (pl.enabled) {
         Text(
             when (link.phase) {
@@ -1051,31 +1034,31 @@ private fun AdvancedControllerSettings(vm: MainViewModel, profile: ControllerPro
                     "First time: allow ZorinBridge in the Windows firewall."
                 com.ps2gamepad.link.LinkPhase.OFF -> "Off"
             },
-            color = if (link.connected) Palette.Good else Palette.Warn, fontSize = 14.sp, modifier = Modifier.testTag("pcLinkStatus"),
+            color = if (link.connected) Palette.Good else Palette.Warn, fontSize = 12.sp, modifier = Modifier.testTag("pcLinkStatus"),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Controller goes over:", color = neu.text, fontSize = 14.sp)
-            PanelChip("Bluetooth", !pl.controllerOverWifi, "link_bt") { vm.updatePcLink { it.copy(controllerOverWifi = false) } }
-            PanelChip("Wi-Fi", pl.controllerOverWifi, "link_wifi") { vm.updatePcLink { it.copy(controllerOverWifi = true) } }
+            Text("Controller goes over:", color = neu.text, fontSize = 12.sp)
+            MapChip("Bluetooth", !pl.controllerOverWifi, "link_bt") { vm.updatePcLink { it.copy(controllerOverWifi = false) } }
+            MapChip("Wi-Fi", pl.controllerOverWifi, "link_wifi") { vm.updatePcLink { it.copy(controllerOverWifi = true) } }
         }
-        PanelHint(
-            if (pl.controllerOverWifi) "Wi-Fi: presses go to ZorinBridge while it is connected; until then they go over Bluetooth."
-            else "Bluetooth: the controller works as normal; Wi-Fi only adds vibration, ping and mouse & keyboard.",
+        Hint(
+            if (pl.controllerOverWifi) "Wi-Fi: no Bluetooth pairing needed. ZorinBridge shows the phone as an Xbox controller (PC games, and emulators that use Xbox pads)."
+            else "Bluetooth: the controller works as before; Wi-Fi only adds rumble, ping and mouse & keyboard.",
         )
         var address by remember(pl.pcAddress) { mutableStateOf(pl.pcAddress) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("PC address", color = neu.text, fontSize = 14.sp)
+            Text("PC address", color = neu.text, fontSize = 12.sp)
             androidx.compose.foundation.text.BasicTextField(
                 value = address, onValueChange = { address = it.take(64) }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Palette.Info),
-                modifier = Modifier.weight(1f).background(Color(0xFF2A2F3A), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 8.dp)
+                modifier = Modifier.weight(1f).background(Color(0xFF2A2F3A), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp)
                     .testTag("pcAddressField"),
-                decorationBox = { inner -> Box { if (address.isEmpty()) Text("automatic", color = Color(0xFF9AA1B2), fontSize = 15.sp); inner() } },
+                decorationBox = { inner -> Box { if (address.isEmpty()) Text("automatic", color = Color(0xFF7D8494), fontSize = 13.sp); inner() } },
             )
-            if (address.trim() != pl.pcAddress) PanelChip("Use", false, "pcAddressSave") { vm.updatePcLink { it.copy(pcAddress = address) } }
+            if (address.trim() != pl.pcAddress) MapChip("Use", false, "pcAddressSave") { vm.updatePcLink { it.copy(pcAddress = address) } }
         }
-        PanelHint("Leave empty to find the PC by itself. Not found? Type the address ZorinBridge shows (e.g. 192.168.1.20).")
+        Hint("Leave empty to find the PC by itself. If it is not found, type the address ZorinBridge shows (e.g. 192.168.1.20).")
     }
 }
 
@@ -1134,13 +1117,6 @@ private val STICK_SENS_RANGE = 0.5f..2.5f
 
 @Composable
 private fun SettingSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onChange: (Float) -> Unit) {
-    Text("$label: ${(value * 100).toInt()} %", color = LocalNeu.current.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Text("$label: ${(value * 100).toInt()} %", color = LocalNeu.current.text, fontSize = 13.sp)
     Slider(value = value.coerceIn(range), onValueChange = onChange, valueRange = range, modifier = Modifier.testTag(tag))
 }
-
-/** 3.14.0: the settings panel's chips, bigger than the layout editor's (which must stay compact). */
-@Composable
-private fun PanelChip(text: String, on: Boolean, tag: String, onClick: () -> Unit) = MapChip(text, on, tag, 14.sp, onClick)
-
-@Composable
-private fun PanelChipButton(text: String, onClick: () -> Unit) = SmallChipButton(text, big = true, onClick = onClick)

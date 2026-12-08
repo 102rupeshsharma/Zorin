@@ -373,7 +373,7 @@ class Features312ViewModelTest {
         connectBluetooth()
         vm.updatePcLink { it.copy(enabled = true, controllerOverWifi = true) }
         assertEquals(true, link.config?.controller)
-        // 3.14.0: ZorinBridge not there (yet): the presses go over Bluetooth instead of being lost
+        // 3.14.1: ZorinBridge not there (yet): the presses go over Bluetooth instead of being lost
         assertTrue("Bluetooth still carries the presses", vm.inputsReachPc())
         val btFirst = hid.inner.sent.size
         vm.input.setButton(ControllerButton.SQUARE, true); vm.input.setButton(ControllerButton.SQUARE, false)
@@ -509,7 +509,7 @@ class Features312UiTest {
     }
 
     @Test fun menuHasTheNewTilesAndStatsShow() {
-        rule.onNodeWithTag("menuButton").performClick(); rule.onNodeWithTag("chip_More").performClick()
+        rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Stats").assertIsDisplayed()
         rule.onNodeWithTag("chip_Mouse").assertIsDisplayed()
         rule.onNodeWithTag("chip_Stats").performClick()
@@ -518,7 +518,7 @@ class Features312UiTest {
     }
 
     @Test fun mouseAndKeyboardPanelOpensAndCloses() {
-        rule.onNodeWithTag("menuButton").performClick(); rule.onNodeWithTag("chip_More").performClick()
+        rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Mouse").performClick()
         rule.onNodeWithTag("touchpadPanel").assertIsDisplayed()
         rule.onNodeWithTag("touchpad_close").performClick()

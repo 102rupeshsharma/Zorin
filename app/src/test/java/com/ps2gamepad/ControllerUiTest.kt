@@ -98,12 +98,12 @@ class ControllerUiTest {
         rule.onNodeWithText("77 %").assertIsDisplayed()
         rule.onNodeWithText("never").assertIsDisplayed() // no connection yet: nothing fabricated
         connectHost()
-        rule.onNodeWithText("Connected to LAPTOP").assertIsDisplayed()
+        rule.onNodeWithText("Connected: LAPTOP").assertIsDisplayed()
     }
 
     @Test fun registrationErrorIsShown() {
         rule.runOnIdle { hid.emit(HidEvent.RegisterRejected("HID Device profile not supported by this phone")) }
-        rule.onNodeWithText("This phone could not start the controller: HID Device profile not supported by this phone.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Registration failed: HID Device profile not supported by this phone. See BLUETOOTH_SETUP.md, troubleshooting.").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun controllerWarnsWhenNotConnected() {
@@ -289,7 +289,6 @@ class ControllerUiTest {
         rule.onNodeWithTag("s_buttonOpacity").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
         rule.onNodeWithTag("sw_labels").performScrollTo().performClick()
         rule.onNodeWithTag("tab_RIGHT").performScrollTo().performClick()
-        rule.onNodeWithTag("customizeAdvanced").performScrollTo().performClick() // 3.14.0: under "Advanced settings"
         rule.onNodeWithTag("sw_invert").performScrollTo().performClick()
         rule.waitForIdle()
         val p = vm.activeProfile.value
@@ -306,17 +305,17 @@ class ControllerUiTest {
         val id = vm.activeProfile.value.id
         rule.onNodeWithTag("dash_profiles").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("My Pad  (in use)").assertIsDisplayed()
+        rule.onNodeWithText("My Pad  (active)").assertIsDisplayed()
         rule.onNodeWithText("Delete").performClick()          // only custom profiles have Delete
         rule.onNodeWithTag("confirmDelete").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("profile_$id").assertDoesNotExist()
-        rule.onNodeWithText("Standard PS2  (in use)").assertIsDisplayed()
+        rule.onNodeWithText("Standard PS2  (active)").assertIsDisplayed()
         // switch with the "Use" button of the second profile (God of War)
         rule.onNodeWithTag("profile_${com.ps2gamepad.settings.DefaultProfiles.GOW}").assertIsDisplayed()
         rule.runOnIdle { vm.switchProfile(com.ps2gamepad.settings.DefaultProfiles.GOW) }
         rule.waitForIdle()
-        rule.onNodeWithText("God of War  (in use)").assertIsDisplayed()
+        rule.onNodeWithText("God of War  (active)").assertIsDisplayed()
     }
 
     /**
@@ -331,7 +330,7 @@ class ControllerUiTest {
         rule.waitForIdle()
         // Text field cursor blink inside a dialog never lets Robolectric idle: drive the clock by hand.
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("newProfile").performClick()
+        rule.onNodeWithText("New profile").performClick()
         rule.mainClock.advanceTimeBy(300)
         rule.onNodeWithTag("nameField").assertExists()
         rule.onNodeWithText("Cancel").performClick()
@@ -368,6 +367,6 @@ class ControllerUiTest {
     @Test fun profilesScreenOpens() {
         rule.onNodeWithTag("dash_profiles").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Standard PS2  (in use)").assertIsDisplayed()
+        rule.onNodeWithText("Standard PS2  (active)").assertIsDisplayed()
     }
 }

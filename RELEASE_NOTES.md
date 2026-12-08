@@ -1,5 +1,20 @@
 # Release notes
 
+## ZORIN 3.14.1 (versionCode 36), 2026-12-08: connecting works again, the old look is back
+
+Installs over 3.12 - 3.14.0 (same signing key): loadouts and settings stay.
+
+- **Fixed: a new PC could not be found or paired** (since 3.13.0). Opening the app started connecting to the laptops it
+  knew; every one of those attempts stopped the search, so the PC to add never showed up in "Choose another laptop /
+  pair a new one", and the old laptop was called in the middle of pairing the new one. Now whatever the user starts
+  (a search, Pair & connect, Make this phone visible) stops the app's own connecting first, and the app never starts
+  connecting by itself, nor stops a search, while a search runs. Tapping Connect on a laptop still stops the search.
+- **The look of 3.13.0 is back** (the 3.14.0 redesign is undone: font, screens and texts as before).
+- Kept from 3.14.0: with "Controller goes over: Wi-Fi" on and ZorinBridge not connected, presses go over Bluetooth
+  instead of being lost.
+- Tests: 493 unit tests, all passed. New: SearchWinsTest (5); 3 of them fail without the fix. Bluetooth is mocked in
+  these tests; this release was not yet tried on a phone and PC.
+
 ## ZORIN 3.14.0 (versionCode 35), 2026-12-08: a simpler app for beginners
 
 Installs over 3.12 / 3.13 (same signing key): layouts and settings stay. The controller, its HID descriptor and every

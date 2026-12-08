@@ -20,9 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,26 +77,26 @@ internal fun MenuButton(player: Int, connected: Boolean, modifier: Modifier = Mo
     }
 }
 
-/** One tile of the quick menu (icon + label). [big] for the three main tiles. */
+/** One tile of the quick menu (icon + label). */
 @Composable
-private fun MenuTile(label: String, tag: String, on: Boolean = false, big: Boolean = false, onClick: () -> Unit, icon: DrawScope.(Color) -> Unit) {
-    val tint = if (on) Color.White else Color(0xFFE6EAF2)
+private fun MenuTile(label: String, tag: String, on: Boolean = false, onClick: () -> Unit, icon: DrawScope.(Color) -> Unit) {
+    val tint = if (on) Color.White else Color(0xFFDDE2EC)
     Column(
-        Modifier.width(if (big) 156.dp else 122.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.width(78.dp).clip(RoundedCornerShape(16.dp))
             .background(
                 if (on) Brush.verticalGradient(listOf(Color(0xFF5B7BFF), Color(0xFF3A55D9)))
                 else Brush.verticalGradient(listOf(Color(0xFF2A2E37), Color(0xFF181B21)))
             )
-            .border(1.dp, if (on) Color(0x80FFFFFF) else Color(0x22FFFFFF), RoundedCornerShape(18.dp))
+            .border(1.dp, if (on) Color(0x80FFFFFF) else Color(0x22FFFFFF), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = if (big) 14.dp else 10.dp, horizontal = 4.dp)
+            .padding(vertical = 10.dp)
             .testTag(tag), // on the tile: a tappable tile merges its label into itself
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Canvas(Modifier.size(if (big) 28.dp else 22.dp)) { icon(tint) }
-        Text(label, color = tint, fontSize = if (big) 16.sp else 14.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
-            maxLines = 1, fontFamily = com.ps2gamepad.ui.Nunito)
+        Canvas(Modifier.size(22.dp)) { icon(tint) }
+        Text(label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            maxLines = 1)
     }
 }
 
@@ -136,11 +133,8 @@ internal fun BoxScope.QuickMenu(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
             .testTag("menuScrim")
     )
-    // 3.14.0: three main tiles; the expert tools sit behind "More tools" (open by itself when one of them is on)
-    val anyToolOn = liveOn || gyroOn || mappingOn || statsOn || tiltOn
-    var toolsOpen by remember { mutableStateOf(anyToolOn) }
     Column(
-        Modifier.align(Alignment.TopCenter).padding(top = 10.dp).width(560.dp)
+        Modifier.align(Alignment.TopCenter).padding(top = 10.dp).width(540.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.verticalGradient(listOf(CardTop, CardBottom)))
             .border(1.dp, Brush.verticalGradient(listOf(Color(0x55FFFFFF), Color(0x0FFFFFFF))), RoundedCornerShape(24.dp))
@@ -151,42 +145,32 @@ internal fun BoxScope.QuickMenu(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(12.dp).background(if (connected) Good else Bad, CircleShape))
-            Text(statusText, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
-                fontFamily = com.ps2gamepad.ui.Nunito, modifier = Modifier.weight(1f).testTag("connectionChip"))
+            Box(Modifier.size(10.dp).background(if (connected) Good else Bad, CircleShape))
+            Text(statusText, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.weight(1f).testTag("connectionChip"))
             Text(
-                "Player $player", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.ps2gamepad.ui.Nunito,
+                "Player $player", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.background(if (player == 1) Accent else Color(0xFFE0475B), RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 4.dp).testTag("menuPlayer"),
+                    .padding(horizontal = 10.dp, vertical = 3.dp).testTag("menuPlayer"),
             )
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(Color(0x22FFFFFF)).clickable(onClick = onClose).testTag("menuClose"),
+                Modifier.size(30.dp).clip(CircleShape).background(Color(0x22FFFFFF)).clickable(onClick = onClose).testTag("menuClose"),
                 contentAlignment = Alignment.Center,
-            ) { Canvas(Modifier.size(14.dp)) { closeIcon(Color.White) } }
+            ) { Canvas(Modifier.size(12.dp)) { closeIcon(Color.White) } }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-            MenuTile("Home", "chip_Home", big = true, onClick = onHome) { homeIcon(it) }
-            MenuTile("Settings", "chip_Settings", big = true, onClick = onSettings) { gearIcon(it) }
-            MenuTile("Move buttons", "chip_Edit", big = true, onClick = onEdit) { editIcon(it) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            MenuTile("Home", "chip_Home", onClick = onHome) { homeIcon(it) }
+            MenuTile(if (liveOn) "Live ON" else "Live", "chip_Live", on = liveOn, onClick = onLive) { liveIcon(it) }
+            MenuTile("Edit", "chip_Edit", onClick = onEdit) { editIcon(it) }
+            MenuTile("Settings", "chip_Settings", onClick = onSettings) { gearIcon(it) }
+            if (gyroAvailable) MenuTile(if (gyroOn) "Gyro ON" else "Gyro OFF", "chip_gyro", on = gyroOn, onClick = onGyro) { gyroIcon(it) }
+            MenuTile(if (mappingOn) "Map ON" else "Mapping", "chip_Mapping", on = mappingOn, onClick = onMapping) { mapIcon(it) }
         }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { toolsOpen = !toolsOpen }
-                .padding(horizontal = 8.dp, vertical = 6.dp).testTag("chip_More"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(if (toolsOpen) "Fewer tools  ▲" else "More tools  ▼", color = Color(0xFFA9B8FF), fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold, fontFamily = com.ps2gamepad.ui.Nunito)
-        }
-        if (toolsOpen) {
+        if (onStats != null || onTilt != null || onMouse != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                MenuTile(if (liveOn) "Presses ON" else "My presses", "chip_Live", on = liveOn, onClick = onLive) { liveIcon(it) }
-                if (gyroAvailable) MenuTile(if (gyroOn) "Aim ON" else "Phone aim", "chip_gyro", on = gyroOn, onClick = onGyro) { gyroIcon(it) }
-                if (onTilt != null) MenuTile(if (tiltOn) "Steer ON" else "Tilt to steer", "chip_Tilt", on = tiltOn, onClick = onTilt) { tiltIcon(it) }
-                if (onMouse != null) MenuTile("Mouse & keys", "chip_Mouse", onClick = onMouse) { mouseIcon(it) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                if (onStats != null) MenuTile(if (statsOn) "Speed ON" else "Speed info", "chip_Stats", on = statsOn, onClick = onStats) { statsIcon(it) }
-                MenuTile(if (mappingOn) "Setup ON" else "Emulator setup", "chip_Mapping", on = mappingOn, onClick = onMapping) { mapIcon(it) }
+                if (onStats != null) MenuTile(if (statsOn) "Stats ON" else "Stats", "chip_Stats", on = statsOn, onClick = onStats) { statsIcon(it) }
+                if (onMouse != null) MenuTile("Mouse/Keys", "chip_Mouse", onClick = onMouse) { mouseIcon(it) }
+                if (onTilt != null) MenuTile(if (tiltOn) "Tilt ON" else "Tilt OFF", "chip_Tilt", on = tiltOn, onClick = onTilt) { tiltIcon(it) }
             }
         }
     }
@@ -254,7 +238,7 @@ internal fun StylePreviewTile(
                 listOf(Offset(0f, -o), Offset(o, 0f), Offset(0f, o), Offset(-o, 0f)).forEachIndexed { i, off -> face(i, center + off, r) }
             } else face(0, center, size.minDimension * 0.42f)
         }
-        Text(if (subtitle.isEmpty()) title else "$title · $subtitle", color = Color.White, fontSize = 13.sp,
+        Text(if (subtitle.isEmpty()) title else "$title · $subtitle", color = Color.White, fontSize = 10.sp,
             fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }

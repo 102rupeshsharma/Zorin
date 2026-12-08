@@ -190,22 +190,10 @@ class TwoPlayersUiTest {
         rule.runOnIdle { vm.onPermissionsChanged(true); vm.onForeground(); vm.autoStart() }
     }
 
-    /** 3.14.0: the player choice is no longer on the start screen but in Settings & help → Advanced. */
-    private fun openPlayerChoice() {
-        rule.onNodeWithTag("homeMore").performScrollTo().performClick()
-        rule.onNodeWithTag("advancedToggle").performScrollTo().performClick()
-    }
-
-    @Test fun theStartScreenHasNoPlayerChoice() {
-        rule.onNodeWithTag("player_2").assertDoesNotExist()
-    }
-
-    @Test fun tapP2InAdvanced() {
-        openPlayerChoice()
+    @Test fun tapP2OnTheHomeScreen() {
         rule.onNodeWithTag("player_2").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(2, vm.player.value) }
-        rule.runOnIdle { vm.navigate(Screen.HOME) }
-        rule.onNodeWithText("\"ZORIN P2\"", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("\"ZORIN P2\"").performScrollTo().assertIsDisplayed()
         rule.runOnIdle { assertEquals("ZORIN Gamepad P2", hid.controllerName) }
     }
 
@@ -214,14 +202,12 @@ class TwoPlayersUiTest {
             vm.connectNow(); hid.emit(HidEvent.AppStatusChanged(true))
             hid.emit(HidEvent.ConnectionChanged(pc, HidStateReducer.STATE_CONNECTED))
         }
-        openPlayerChoice()
         rule.onNodeWithTag("player_2").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(1, vm.player.value) }
         rule.onNodeWithText("Disconnect to change the player.").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun theControllerShowsWhichPlayerThisPhoneIs() {
-        openPlayerChoice()
         rule.onNodeWithTag("player_2").performScrollTo().performClick()
         rule.runOnIdle { vm.navigate(Screen.CONTROLLER) }
         rule.onNodeWithTag("playerBadge", useUnmergedTree = true).assertIsDisplayed()

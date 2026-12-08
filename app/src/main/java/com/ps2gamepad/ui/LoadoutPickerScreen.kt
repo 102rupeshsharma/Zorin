@@ -53,13 +53,13 @@ fun LoadoutPickerScreen(vm: MainViewModel) {
     val default = store.profiles.firstOrNull { it.id == DefaultProfiles.STANDARD }
     var toDelete by remember { mutableStateOf<ControllerProfile?>(null) }
 
-    ScreenFrame("Choose a layout", onBack = { vm.navigate(Screen.HOME) }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Hint("Tap Play on the layout you want.")
-            Box(Modifier.weight(1f))
-            Text("${loadouts.size} / ${ProfileManager.MAX_LOADOUTS} layouts of your own", color = Brand.TextSoft, fontSize = TextSize.Small,
-                fontWeight = FontWeight.Bold, modifier = Modifier.testTag("loadoutCount"))
-        }
+    ScreenFrame("Choose a loadout", onBack = { vm.navigate(Screen.HOME) }, actions = {
+        Text("${loadouts.size} / ${ProfileManager.MAX_LOADOUTS} loadouts", color = Palette.TextDim, fontSize = 13.sp, modifier = Modifier.testTag("loadoutCount"))
+    }) {
+        Text(
+            "Each loadout remembers its own button layout, sizes, opacity, button style, sticks and combo buttons. Changes you make while playing are saved to the loadout in use.",
+            color = Palette.TextDim, fontSize = 12.sp,
+        )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 170.dp), // 2 per row on a phone in portrait, 3+ on wide screens
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -84,7 +84,7 @@ fun LoadoutPickerScreen(vm: MainViewModel) {
     toDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Delete layout \"${p.name}\"?") },
+            title = { Text("Delete loadout \"${p.name}\"?") },
             text = { Text("Its layout and settings will be lost.") },
             confirmButton = { TextButton(onClick = { vm.deleteLoadout(p.id); toDelete = null }, modifier = Modifier.testTag("confirmDeleteLoadout")) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } },
@@ -105,23 +105,25 @@ private fun LoadoutCard(vm: MainViewModel, p: ControllerProfile, title: String, 
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ControllerPreview(vm.input, p, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)))
-        Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1)
-        // the layout used last: green border + green line (3.14.0: no extra badge, so Play stays on screen)
-        Text(if (lastUsed) "Last used" else subtitle, color = if (lastUsed) accent else Brand.TextSoft, fontSize = 14.sp,
-            fontWeight = if (lastUsed) FontWeight.ExtraBold else FontWeight.Normal, maxLines = 1)
+        if (lastUsed) {
+            Box(Modifier.background(accent, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                Text("LAST USED", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+        Text(subtitle, color = Palette.TextDim, fontSize = 11.sp, maxLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
-                    .background(Brand.go)
+                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF22C55E), Color(0xFF16A34A))))
                     .clickable { vm.playLoadout(p.id) }
                     .testTag("play_${p.id}"),
                 contentAlignment = Alignment.Center,
-            ) { Text("Play", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = TextSize.Body) }
+            ) { Text("Play", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
             if (onDelete != null) {
                 Text(
-                    "Delete", color = Color(0xFFFF8A8A), fontSize = TextSize.Small, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDelete)
-                        .padding(horizontal = 6.dp, vertical = 8.dp).testTag("delete_${p.id}"),
+                    "Delete", color = Color(0xFFFF8A8A), fontSize = 12.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDelete).padding(8.dp).testTag("delete_${p.id}"),
                 )
             }
         }
@@ -139,11 +141,11 @@ private fun NewLoadoutCard(vm: MainViewModel) {
             .testTag("newLoadoutCard"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("+ New layout", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-        Text("Starts as a copy of your current one. Then you can move the buttons.", color = Brand.TextSoft, fontSize = 14.sp, lineHeight = 19.sp)
+        Text("+ New loadout", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("Starts as a copy of your current setup, then opens Edit so you can arrange the buttons.", color = Palette.TextDim, fontSize = 11.sp)
         OutlinedTextField(
             value = name, onValueChange = { name = it.take(ControllerProfile.MAX_NAME) },
-            singleLine = true, label = { Text("Name (e.g. a game)") },
+            singleLine = true, label = { Text("Name, e.g. GTA San Andreas") },
             modifier = Modifier.fillMaxWidth().testTag("newLoadoutName"),
         )
         ActionButton("Create & arrange buttons", enabled = name.isNotBlank()) {

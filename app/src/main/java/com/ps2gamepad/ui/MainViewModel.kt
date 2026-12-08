@@ -90,7 +90,7 @@ class MainViewModel(
     val wifiController: Boolean get() = profiles.value.pcLink.wifiController && pcLink != null
 
     /**
-     * 3.14.0: where the presses go right now. Over Wi-Fi only while the setting is on AND ZorinBridge is connected;
+     * 3.14.1: where the presses go right now. Over Wi-Fi only while the setting is on AND ZorinBridge is connected;
      * otherwise over Bluetooth. Before, with the setting on and no ZorinBridge (closed, other network) every press
      * went to Wi-Fi and was lost, while Windows showed the phone as connected over Bluetooth.
      */
@@ -395,7 +395,7 @@ class MainViewModel(
         val pc = _bondedHosts.value.firstOrNull { it.address == address }
         if (pc == null) { log.add("The laptop used last is no longer paired with this phone: not connecting by itself"); return }
         log.add("App opened: connecting to ${pc.displayName} (used last)")
-        connectNow()
+        connectNow(automatic = true) // 3.14.1: by itself, so a search by the user wins
     }
 
     private val _connectRequested = MutableStateFlow(false)
@@ -410,7 +410,7 @@ class MainViewModel(
      * The home screen's Connect button: starts the gamepad and connects to the laptop used last.
      * Returns true when no laptop is known yet, so the caller makes the phone visible for pairing.
      */
-    fun connectNow(): Boolean {
+    fun connectNow(automatic: Boolean = false): Boolean {
         if (permission.value != PermissionState.GRANTED || bluetoothState.value != BluetoothState.ENABLED) return false
         applyPhoneName()
         userUnregistered = false
@@ -430,7 +430,7 @@ class MainViewModel(
         }
         val pc = knownPc
         when (hidState.value.registration) {
-            RegistrationState.Registered -> connectInTurn(connectCandidates(), chosen = false)
+            RegistrationState.Registered -> connectInTurn(connectCandidates(), chosen = false, automatic = automatic)
             RegistrationState.Registering -> Unit // connects to the known laptop once registered
             else -> { log.add("Connect: starting the gamepad"); registerInternal() }
         }
@@ -519,17 +519,26 @@ class MainViewModel(
      * each), so Connect works with whichever laptop is switched on and nearby. [chosen]: the user picked
      * this one laptop; if it never answers, [connectProblem] offers Pair again.
      */
-    private fun connectInTurn(hosts: List<HostDevice>, chosen: Boolean) {
+    private fun connectInTurn(hosts: List<HostDevice>, chosen: Boolean, automatic: Boolean = false) {
         connectInTurnJob?.cancel()
         if (hosts.isEmpty()) return
+        // 3.14.1: the app never connects by itself while the user is searching for a new PC (it stopped the search)
+        if (automatic && searching.value) {
+            log.add("A search for laptops is running: not connecting to ${hosts[0].displayName} by itself")
+            _connectingTo.value = null; _connectRequested.value = false; connectTimeoutJob?.cancel()
+            return
+        }
+        cycleIsChosen = chosen
+        cycleIsAutomatic = automatic
         _connectProblem.value = null
-        tryLaptop(hosts[0], previous = null)
+        tryLaptop(hosts[0], previous = null, stopSearch = !automatic)
         connectInTurnJob = viewModelScope.launch {
             for (i in hosts.indices) {
                 if (i > 0) {
                     val st = hidState.value
                     if (st.isConnected || userDisconnected || waitingForNewLaptop || st.registration != RegistrationState.Registered) return@launch
-                    tryLaptop(hosts[i], previous = hosts[i - 1])
+                    if (automatic && searching.value) { _connectingTo.value = null; _connectRequested.value = false; return@launch }
+                    tryLaptop(hosts[i], previous = hosts[i - 1], stopSearch = !automatic)
                 }
                 if (withTimeoutOrNull(ATTEMPT_MS) { hidState.first { it.isConnected } } != null) return@launch
             }
@@ -545,8 +554,33 @@ class MainViewModel(
         }
     }
 
-    private fun tryLaptop(h: HostDevice, previous: HostDevice?) {
-        laptopScanner?.stop() // a running search hogs the radio and makes connecting slow or fail
+    /** The running [connectInTurnJob] is for one laptop the user picked / was started by the app itself. */
+    private var cycleIsChosen = false
+    private var cycleIsAutomatic = false
+
+    /**
+     * 3.14.1: the user starts something with Bluetooth themselves (a search, Pair & connect, Make this phone
+     * visible): first stop the app's own attempts to connect to the laptops it knows. They used to keep going in
+     * the background: each attempt stopped the search (the new PC never showed up in the list) and called the
+     * old laptop in the middle of pairing the new one.
+     */
+    private fun stopAutomaticConnecting(why: String) {
+        val cycle = connectInTurnJob?.isActive == true && !cycleIsChosen
+        val pending = autoConnectJob?.isActive == true || reconnectJob?.isActive == true
+        autoConnectJob?.cancel()
+        reconnectJob?.cancel()
+        if (cycle) {
+            connectInTurnJob?.cancel()
+            _connectingTo.value = null
+            _connectRequested.value = false
+            connectTimeoutJob?.cancel()
+        }
+        if (cycle || pending) log.add("Stopped connecting to the known laptops: $why")
+    }
+
+    private fun tryLaptop(h: HostDevice, previous: HostDevice?, stopSearch: Boolean = true) {
+        // a running search hogs the radio and makes connecting slow or fail (only when the user asked to connect)
+        if (stopSearch) laptopScanner?.stop()
         _connectingTo.value = h
         log.add(if (previous == null) "Connecting to ${h.displayName}" else "${previous.displayName} did not answer: trying ${h.displayName}")
         hid.connect(h.address)
@@ -585,6 +619,7 @@ class MainViewModel(
 
     /** "Search for laptops" (scan permission must already be granted). */
     fun startSearch(): Boolean {
+        stopAutomaticConnecting("the user is searching for laptops")
         val ok = laptopScanner?.start() ?: false
         log.add(if (ok) "Searching for laptops..." else "Search could not start (Bluetooth off or permission missing)")
         return ok
@@ -595,6 +630,7 @@ class MainViewModel(
     /** "Pair & connect" on a laptop found by the search: pair from the phone, then connect to it. */
     fun pairAndConnect(host: HostDevice) {
         val s = laptopScanner ?: return
+        stopAutomaticConnecting("pairing ${host.displayName}")
         _pairing.value = host.address
         if (hidState.value.registration == RegistrationState.Registered) { startPairing(s, host); return }
         // 3.6.2: Windows reads the phone's services WHILE pairing. If the gamepad is not registered yet, Windows
@@ -711,9 +747,8 @@ class MainViewModel(
     fun prepareForNewLaptop() {
         if (permission.value != PermissionState.GRANTED || bluetoothState.value != BluetoothState.ENABLED) return
         chosenHost = null
+        stopAutomaticConnecting("waiting for a new laptop to pair")
         waitingForNewLaptop = true
-        autoConnectJob?.cancel()
-        reconnectJob?.cancel()
         laptopScanner?.onPaired(::onLaptopPaired)
         startGamepadForChoice()
         if (hidState.value.isConnected) { log.add("Disconnecting so a new laptop can connect"); hid.disconnect() }
@@ -779,7 +814,7 @@ class MainViewModel(
             val all = connectCandidates()
             if (all.isEmpty()) return@launch
             log.add("Auto connect: ${all.joinToString { it.displayName }}")
-            connectInTurn(all, chosen = false)
+            connectInTurn(all, chosen = false, automatic = true)
         }
     }
 
@@ -1309,7 +1344,7 @@ class MainViewModel(
     }
 
     companion object {
-        val LOADOUT_LIMIT_MESSAGE = "You already have ${ProfileManager.MAX_LOADOUTS} layouts. Delete one to make a new one."
+        val LOADOUT_LIMIT_MESSAGE = "You already have ${ProfileManager.MAX_LOADOUTS} loadouts. Delete one to create a new one."
         const val MAX_AUTO_REGISTER = 3
         /** How long "Connecting…" is shown after tapping Connect without a connection. */
         const val CONNECT_TIMEOUT_MS = 20_000L
