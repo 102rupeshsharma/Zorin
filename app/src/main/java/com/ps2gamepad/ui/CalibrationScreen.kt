@@ -46,7 +46,7 @@ fun CalibrationScreen(vm: MainViewModel) {
     val profile by vm.activeProfile.collectAsStateWithLifecycle()
     val pad by vm.gamepad.collectAsStateWithLifecycle()
     val epoch by vm.input.resetEpoch.collectAsStateWithLifecycle()
-    ScreenFrame("Analog calibration: ${profile.name}", onBack = { vm.navigate(Screen.HOME) }) {
+    ScreenFrame("Check the joysticks", onBack = { vm.navigate(Screen.HOME) }) {
         @Composable
         fun one(stick: Stick, m: Modifier) {
             val s = profile.stick(stick)
@@ -96,7 +96,7 @@ private fun StickCalibration(vm: MainViewModel, stick: Stick, s: StickSettings, 
         Text(
             (if (stick == Stick.LEFT) "Left" else "Right") + " stick · " + (if (s.floating) "floating" else "fixed") +
                 " · HID X=$hidX Y=$hidY",
-            color = Palette.Text, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.testTag("hid_$stick"),
+            color = Palette.Text, fontSize = 14.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.testTag("hid_$stick"),
         )
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AnalogStick(
@@ -115,7 +115,7 @@ private fun StickCalibration(vm: MainViewModel, stick: Stick, s: StickSettings, 
         Text(
             note ?: if (s.floating) "Calibration only applies in fixed mode (floating uses the touch-down point)."
             else "Rest your thumb where it naturally sits on the stick, then calibrate.",
-            color = Palette.TextDim, fontSize = 11.sp,
+            color = Palette.TextDim, fontSize = 14.sp,
         )
     }
 }

@@ -154,7 +154,7 @@ class LoadoutViewModelTest {
         assertFalse(vm.createLoadout("G11"))
         assertEquals(10, vm.loadouts.size)
         assertEquals(screenBefore, vm.screen.value)
-        assertTrue(vm.log.lines.value.last().contains("10 loadouts"))
+        assertTrue(vm.log.lines.value.last().contains("10 layouts"))
         vm.deleteLoadout(vm.loadouts.first().id)
         assertTrue(vm.canCreateLoadout)
     }
@@ -174,8 +174,8 @@ class LoadoutUiTest {
     }
 
     @Test fun pickerShowsDefaultAndNewCard() {
-        rule.onNodeWithText("Choose a loadout").assertIsDisplayed()
-        rule.onNodeWithText("0 / 10 loadouts").assertIsDisplayed()
+        rule.onNodeWithText("Choose a layout").assertIsDisplayed()
+        rule.onNodeWithText("0 / 10 layouts of your own").assertIsDisplayed()
         rule.onNodeWithTag("loadout_standard").assertIsDisplayed()
         rule.onNodeWithTag("newLoadoutCard").assertIsDisplayed()
     }
@@ -192,8 +192,8 @@ class LoadoutUiTest {
         rule.onNodeWithText("EDIT LAYOUT").assertIsDisplayed()
         rule.onNodeWithTag("chip_Save").performClick()
         rule.runOnIdle { vm.openController() }
-        rule.onNodeWithText("1 / 10 loadouts").assertIsDisplayed()
-        rule.onNodeWithText("LAST USED").assertIsDisplayed()
+        rule.onNodeWithText("1 / 10 layouts of your own").assertIsDisplayed()
+        rule.onNodeWithText("Last used").assertIsDisplayed()
         rule.onNodeWithTag("play_standard").performClick()
         rule.runOnIdle {
             assertEquals(DefaultProfiles.STANDARD, vm.profiles.value.activeId)
@@ -205,7 +205,7 @@ class LoadoutUiTest {
         rule.runOnIdle { vm.createLoadout("Temp"); vm.openController() }
         val id = vm.loadouts.first().id
         rule.onNodeWithTag("delete_$id").performClick()
-        rule.onNodeWithText("Delete loadout \"Temp\"?").assertIsDisplayed()
+        rule.onNodeWithText("Delete layout \"Temp\"?").assertIsDisplayed()
         rule.onNodeWithTag("confirmDeleteLoadout").performClick()
         rule.waitForIdle()
         rule.runOnIdle { assertTrue(vm.loadouts.isEmpty()) }
@@ -214,7 +214,7 @@ class LoadoutUiTest {
 
     @Test fun newCardDisappearsAtTheLimit() {
         rule.runOnIdle { repeat(10) { vm.createLoadout("Game $it") }; vm.openController() }
-        rule.onNodeWithText("10 / 10 loadouts").assertIsDisplayed()
+        rule.onNodeWithText("10 / 10 layouts of your own").assertIsDisplayed()
         rule.onNodeWithTag("newLoadoutCard").assertDoesNotExist()
     }
 

@@ -26,8 +26,8 @@ object Palette {
     val Background = Color.Black // pure black everywhere: AMOLED pixels off
     val Surface = Color(0xFF1B1D22)
     val SurfaceHigh = Color(0xFF262931)
-    val Text = Color(0xFFE6E7EB)
-    val TextDim = Color(0xFF9DA1AB)
+    val Text = Color(0xFFF3F4F8)
+    val TextDim = Color(0xFFBFC4D0) // 3.14.0: lighter, so hints are easy to read on black
     val Good = Color(0xFF3FBF6F)
     val Warn = Color(0xFFE0A030)
     val Bad = Color(0xFFE5484D)
@@ -82,8 +82,8 @@ fun StatusDot(severity: Severity, size: Int = 10) {
 fun StatusRow(title: String, value: String, severity: Severity) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 1.dp)) {
         StatusDot(severity)
-        Text("$title:", color = Palette.TextDim, fontSize = 12.sp)
-        Text(value, color = Palette.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
+        Text("$title:", color = Palette.TextDim, fontSize = 15.sp)
+        Text(value, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
     }
 }
 

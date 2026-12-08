@@ -38,53 +38,54 @@ fun simpleStatus(
     /** How many OTHER paired laptops Connect tries when the first one does not answer. */
     otherLaptops: Int = 0,
 ): SimpleStatus = when {
+    // 3.14.0: short sentences, everyday words ("PC", "controller"), no technical terms
     bt == BluetoothState.UNAVAILABLE -> SimpleStatus(
-        "This phone has no Bluetooth", "The app cannot work on this device.", Severity.BAD, SimpleAction.NONE_WAIT, "")
+        "This phone has no Bluetooth", "ZORIN needs Bluetooth, so it cannot work on this phone.", Severity.BAD, SimpleAction.NONE_WAIT, "")
     perm != PermissionState.GRANTED -> SimpleStatus(
-        "Allow Bluetooth access", "Tap the button below and choose Allow (Nearby devices).",
+        "Allow Bluetooth access", "ZORIN needs this to talk to your PC. Tap Allow, then choose Allow again.",
         Severity.WARN, SimpleAction.ALLOW_PERMISSION, "Allow")
     bt != BluetoothState.ENABLED -> SimpleStatus(
-        "Bluetooth is off", "Turn on Bluetooth on the phone.", Severity.BAD, SimpleAction.TURN_ON_BLUETOOTH, "Turn on Bluetooth")
+        "Bluetooth is off", "Turn on Bluetooth on this phone.", Severity.BAD, SimpleAction.TURN_ON_BLUETOOTH, "Turn on Bluetooth")
     hid.connection is ConnectionState.Connected -> {
         val c = hid.connection as ConnectionState.Connected
         SimpleStatus(
-            "Connected to ${c.host.displayName} ✓", "You can play now. Keep this app open while playing.",
+            "Connected to ${c.host.displayName} ✓", "You can play now. Keep this app open while you play.",
             Severity.GOOD, SimpleAction.OPEN_CONTROLLER, "Open Controller")
     }
     connecting -> (trying ?: knownPc).let { pc ->
         SimpleStatus(
-            if (pc != null) "Connecting to ${pc.displayName}…" else "Waiting for the laptop…",
+            if (pc != null) "Connecting to ${pc.displayName}…" else "Waiting for your PC…",
             when {
-                pc == null -> "On the laptop: Settings → Bluetooth & devices → Add device → Bluetooth → choose \"$phoneName\"."
-                otherLaptops > 0 -> "Make sure Bluetooth is on on the laptop. If it does not answer, your other laptops are tried next."
-                else -> "Make sure Bluetooth is on on the laptop."
+                pc == null -> "On your PC: Settings → Bluetooth & devices → Add device → Bluetooth → choose \"$phoneName\"."
+                otherLaptops > 0 -> "Check that Bluetooth is on on your PC. If it does not answer, your other PCs are tried next."
+                else -> "Check that Bluetooth is on on your PC."
             },
             Severity.INFO, SimpleAction.NONE_WAIT, "")
     }
     !started && hid.registration !is RegistrationState.Failed -> SimpleStatus(
         "Not connected",
-        if (knownPc != null && otherLaptops > 0) "Tap Connect: it tries ${knownPc.displayName} first, then your other ${if (otherLaptops == 1) "laptop" else "$otherLaptops laptops"}. Bluetooth must be on on the laptop you want."
-        else if (knownPc != null) "Turn on Bluetooth on ${knownPc.displayName}, then tap Connect. Another laptop? Tap \"Choose another laptop\"."
-        else "Tap Connect to choose your laptop or pair a new one.",
+        if (knownPc != null && otherLaptops > 0) "Tap Connect. It tries ${knownPc.displayName} first, then your other ${if (otherLaptops == 1) "PC" else "$otherLaptops PCs"}."
+        else if (knownPc != null) "Turn on Bluetooth on ${knownPc.displayName}, then tap Connect."
+        else "Tap Connect to choose your PC, or to add a new one.",
         Severity.WARN, SimpleAction.CONNECT, "Connect")
     hid.registration is RegistrationState.Failed -> SimpleStatus(
-        "Setup failed", "The phone refused to start the gamepad (${(hid.registration as RegistrationState.Failed).reason}). Tap Try again.",
+        "Could not start", "This phone did not start the controller (${(hid.registration as RegistrationState.Failed).reason}). Tap Try again.",
         Severity.BAD, SimpleAction.RETRY_SETUP, "Try again")
     hid.registration != RegistrationState.Registered -> SimpleStatus(
-        "Getting ready…", "Starting the gamepad. This takes a second.", Severity.INFO, SimpleAction.NONE_WAIT, "")
+        "Getting ready…", "Starting the controller. This takes a second.", Severity.INFO, SimpleAction.NONE_WAIT, "")
     else -> when (val c = hid.connection) {
         is ConnectionState.Connected -> SimpleStatus(
-            "Connected to ${c.host.displayName} ✓", "You can play now. Keep this app open while playing.",
+            "Connected to ${c.host.displayName} ✓", "You can play now. Keep this app open while you play.",
             Severity.GOOD, SimpleAction.OPEN_CONTROLLER, "Open Controller")
         is ConnectionState.Connecting -> SimpleStatus(
-            "Connecting to ${c.host.displayName}…", "Make sure Bluetooth is on on the laptop.", Severity.INFO, SimpleAction.NONE_WAIT, "")
+            "Connecting to ${c.host.displayName}…", "Check that Bluetooth is on on your PC.", Severity.INFO, SimpleAction.NONE_WAIT, "")
         else -> if (knownPc != null) SimpleStatus(
             "Not connected",
-            "Turn on Bluetooth on ${knownPc.displayName} and tap Connect. If it keeps failing, remove \"$phoneName\" in the laptop's Bluetooth settings and pair again.",
+            "Turn on Bluetooth on ${knownPc.displayName} and tap Connect. Still not working? On the PC remove \"$phoneName\" from Bluetooth, then add it again.",
             Severity.WARN, SimpleAction.CONNECT, "Connect")
         else SimpleStatus(
-            "Ready to pair",
-            "Tap Connect, then on the laptop: Settings → Bluetooth & devices → Add device → Bluetooth → choose \"$phoneName\".",
+            "Ready to connect",
+            "Tap Connect and choose your PC. Or on your PC: Settings → Bluetooth & devices → Add device → choose \"$phoneName\".",
             Severity.WARN, SimpleAction.CONNECT, "Connect")
     }
 }

@@ -178,6 +178,7 @@ class StylesUiTest {
 
     @Test fun perControlOpacitySliderInCustomize() {
         rule.runOnIdle { vm.navigate(Screen.CUSTOMIZE) }
+        rule.onNodeWithTag("customizeAdvanced").performScrollTo().performClick() // 3.14.0: under "Advanced settings"
         rule.onNodeWithTag("op_DPAD").performScrollTo().performClick()
         rule.onNodeWithTag("s_controlOpacity").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(0.35f) }
         rule.waitForIdle()

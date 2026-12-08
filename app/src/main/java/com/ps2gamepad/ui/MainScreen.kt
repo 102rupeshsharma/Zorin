@@ -61,7 +61,7 @@ class AppActions(
 
 @Composable
 fun App(vm: MainViewModel, actions: AppActions) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Info, onPrimary = Color.White, background = Palette.Background, surface = Palette.Surface)) {
+    ZorinTheme {
         val screen by vm.screen.collectAsStateWithLifecycle()
         when (screen) {
             Screen.HOME -> SimpleHomeScreen(vm, actions)
@@ -99,7 +99,7 @@ fun MainScreen(vm: MainViewModel, actions: AppActions) {
         Modifier.fillMaxSize().background(Palette.Background).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
         // ---------------- status and lifecycle actions
         first = {
-            Text("Connection", color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Connection details", color = Palette.Text, fontSize = TextSize.Title, fontWeight = FontWeight.ExtraBold)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ActionButton("Open Controller", onClick = { vm.openController() })
                 ActionButton("Home", outlined = true, onClick = { vm.navigate(Screen.HOME) })
@@ -142,22 +142,22 @@ fun MainScreen(vm: MainViewModel, actions: AppActions) {
             }
             if (hid.registration == RegistrationState.Registered && !hid.isConnected && hosts.any { it.isComputer }) {
                 Spacer(Modifier.height(6.dp))
-                Text("Paired hosts (connect from phone):", color = Palette.TextDim, fontSize = 12.sp)
+                Text("Paired hosts (connect from phone):", color = Palette.TextDim, fontSize = 14.sp)
                 hosts.filter { it.isComputer }.forEach { h ->
                     ActionButton("Connect ${h.displayName}", outlined = true, onClick = { vm.connect(h) })
                 }
             }
             Spacer(Modifier.height(8.dp))
             Card {
-                Text("Compatibility", color = Palette.TextDim, fontSize = 12.sp)
-                vm.compatibility.forEach { Text(it, color = Palette.Text, fontSize = 12.sp) }
+                Text("Compatibility", color = Palette.TextDim, fontSize = 14.sp)
+                vm.compatibility.forEach { Text(it, color = Palette.Text, fontSize = 14.sp) }
             }
         },
         // ---------------- Phase 1 HID input diagnostic + log
         second = {
             Card {
                 Text("HID input diagnostic", color = Palette.Text, fontWeight = FontWeight.SemiBold)
-                Text("Tap to toggle a button; Windows should show it held until tapped again.", color = Palette.TextDim, fontSize = 11.sp)
+                Text("Tap to toggle a button; Windows should show it held until tapped again.", color = Palette.TextDim, fontSize = 14.sp)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(ControllerButton.SQUARE, ControllerButton.CROSS, ControllerButton.CIRCLE).forEachIndexed { i, b ->
                         val on = pad.isPressed(b)
@@ -167,23 +167,23 @@ fun MainScreen(vm: MainViewModel, actions: AppActions) {
                                 containerColor = if (on) Palette.Good else Palette.SurfaceHigh,
                                 contentColor = if (on) Palette.Background else Palette.Text,
                             ),
-                        ) { Text("Test Button ${i + 1}${if (on) " ON" else ""}", fontSize = 12.sp) }
+                        ) { Text("Test Button ${i + 1}${if (on) " ON" else ""}", fontSize = 14.sp) }
                     }
                 }
                 ActionButton("Release All Buttons", outlined = true, onClick = vm::releaseAllInputs)
-                Text("Last report sent (ID 1 + 6 bytes):", color = Palette.TextDim, fontSize = 11.sp)
+                Text("Last report sent (ID 1 + 6 bytes):", color = Palette.TextDim, fontSize = 14.sp)
                 Text(lastReport?.let { "01 " + HidReportManager.toHex(it) } ?: "none yet", color = Palette.Text, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
-                Text(HidReportManager.describe(pad), color = Palette.TextDim, fontSize = 11.sp)
+                Text(HidReportManager.describe(pad), color = Palette.TextDim, fontSize = 14.sp)
             }
             Spacer(Modifier.height(8.dp))
-            Text("Diagnostic log", color = Palette.TextDim, fontSize = 12.sp)
+            Text("Diagnostic log", color = Palette.TextDim, fontSize = 14.sp)
             val listState = rememberLazyListState()
             LaunchedEffect(logLines.size) { if (logLines.isNotEmpty()) listState.scrollToItem(logLines.lastIndex) }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxWidth().height(320.dp).background(Color.Black, RoundedCornerShape(8.dp)).padding(8.dp),
             ) {
-                items(logLines) { Text(it, color = Color(0xFFB8F5C8), fontFamily = FontFamily.Monospace, fontSize = 10.sp) }
+                items(logLines) { Text(it, color = Color(0xFFB8F5C8), fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
             }
         },
     )
@@ -191,13 +191,21 @@ fun MainScreen(vm: MainViewModel, actions: AppActions) {
 
 @Composable
 fun Card(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Palette.Surface, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth().background(Brand.Card, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         content()
     }
 }
 
+/** 3.14.0: a normal-sized (thumb-friendly) button; [outlined] for the less important one of a pair. */
 @Composable
 fun ActionButton(text: String, enabled: Boolean = true, outlined: Boolean = false, onClick: () -> Unit) {
-    if (outlined) OutlinedButton(onClick = onClick, enabled = enabled) { Text(text, fontSize = 12.sp) }
-    else Button(onClick = onClick, enabled = enabled) { Text(text, fontSize = 12.sp) }
+    val shape = RoundedCornerShape(50)
+    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+    if (outlined) OutlinedButton(onClick = onClick, enabled = enabled, shape = shape, contentPadding = pad,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, Brand.Line),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Brand.Link),
+    ) { Text(text, fontSize = TextSize.Body, fontWeight = FontWeight.Bold) }
+    else Button(onClick = onClick, enabled = enabled, shape = shape, contentPadding = pad,
+        colors = ButtonDefaults.buttonColors(containerColor = Brand.Blue, contentColor = Color.White),
+    ) { Text(text, fontSize = TextSize.Body, fontWeight = FontWeight.Bold) }
 }

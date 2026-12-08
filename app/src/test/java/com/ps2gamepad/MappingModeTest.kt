@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -302,6 +303,7 @@ class MappingModeUiTest {
 
     private fun toggleMapping() {
         rule.onNodeWithTag("menuButton").performClick()
+        if (rule.onAllNodesWithTag("chip_Mapping").fetchSemanticsNodes().isEmpty()) rule.onNodeWithTag("chip_More").performClick()
         rule.onNodeWithTag("chip_Mapping").performClick()
     }
 
@@ -331,7 +333,7 @@ class MappingModeUiTest {
         rule.runOnIdle { assertTrue(vm.mappingMode.value) }
         rule.onNodeWithTag("mappingBanner").assertIsDisplayed()
         rule.onNodeWithTag("menuButton").performClick()
-        rule.onNodeWithText("Map ON").assertIsDisplayed()
+        rule.onNodeWithText("Setup ON").assertIsDisplayed()
         rule.onNodeWithTag("chip_Mapping").performClick()
         rule.runOnIdle { assertFalse(vm.mappingMode.value) }
         rule.onNodeWithTag("mappingBanner").assertDoesNotExist()

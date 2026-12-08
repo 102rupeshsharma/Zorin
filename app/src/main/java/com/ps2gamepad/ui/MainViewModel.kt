@@ -89,9 +89,16 @@ class MainViewModel(
     /** 3.12.0: the controller goes over the Wi-Fi link instead of Bluetooth (setting on). */
     val wifiController: Boolean get() = profiles.value.pcLink.wifiController && pcLink != null
 
+    /**
+     * 3.14.0: where the presses go right now. Over Wi-Fi only while the setting is on AND ZorinBridge is connected;
+     * otherwise over Bluetooth. Before, with the setting on and no ZorinBridge (closed, other network) every press
+     * went to Wi-Fi and was lost, while Windows showed the phone as connected over Bluetooth.
+     */
+    val sendsOverWifi: Boolean get() = wifiController && linkState.value.connected
+
     // 3.12.0: with "controller over Wi-Fi" reports go only to the Wi-Fi link (never both: the PC would see two pads)
     val input = ControllerInputManager(
-        sink = { report, t -> if (wifiController) pcLink?.sendReport(report) == true else hid.sendReport(report, t) },
+        sink = { report, t -> if (sendsOverWifi) pcLink?.sendReport(report) == true else hid.sendReport(report, t) },
         clock = uptimeMs,
     )
     val gamepad: StateFlow<GamepadState> = input.state
@@ -105,7 +112,7 @@ class MainViewModel(
 
     /** True when this phone's inputs reach the PC: Bluetooth connected, or the Wi-Fi controller connected. */
     fun inputsReachPc(hidConnected: Boolean = hidState.value.isConnected, link: com.ps2gamepad.link.LinkState = linkState.value): Boolean =
-        if (wifiController) link.connected else hidConnected
+        (wifiController && link.connected) || hidConnected
 
     private val _statsHud = MutableStateFlow(false)
     /** Small on-screen readout of reports/s, delay, ping and battery (session only). */
@@ -852,11 +859,19 @@ class MainViewModel(
         if (prev.connected == s.connected) return
         if (s.connected) {
             log.add("PC link: connected to ${s.pcName ?: s.pcAddress ?: "ZorinBridge"}")
-            if (wifiController) input.releaseAll() // fresh baseline for the PC
+            if (wifiController) {
+                // presses move from Bluetooth to Wi-Fi: let go of everything on the Bluetooth side first
+                if (hidState.value.isConnected) hid.sendReport(com.ps2gamepad.bluetooth.HidReportManager.NEUTRAL_REPORT, uptime())
+                input.releaseAll() // fresh baseline for the PC
+            }
         } else {
             log.add("PC link: disconnected")
             rumble?.stop()
-            if (wifiController) { input.releaseAll(); input.onHostLost() }
+            if (wifiController) {
+                input.releaseAll()
+                if (hidState.value.isConnected) log.add("Controller goes over Bluetooth until ZorinBridge is back")
+                else input.onHostLost()
+            }
             releasePcKeys()
         }
     }
@@ -1294,7 +1309,7 @@ class MainViewModel(
     }
 
     companion object {
-        val LOADOUT_LIMIT_MESSAGE = "You already have ${ProfileManager.MAX_LOADOUTS} loadouts. Delete one to create a new one."
+        val LOADOUT_LIMIT_MESSAGE = "You already have ${ProfileManager.MAX_LOADOUTS} layouts. Delete one to make a new one."
         const val MAX_AUTO_REGISTER = 3
         /** How long "Connecting…" is shown after tapping Connect without a connection. */
         const val CONNECT_TIMEOUT_MS = 20_000L

@@ -97,7 +97,11 @@ class ControllerMenuUiTest {
         rule.onNodeWithTag("quickMenu").assertIsDisplayed()
         rule.onNodeWithText("Connected: RUPESH").assertIsDisplayed()
         rule.onNodeWithText("Player 1").assertIsDisplayed()
-        for (tag in listOf("chip_Home", "chip_Live", "chip_Edit", "chip_Settings")) rule.onNodeWithTag(tag).assertIsDisplayed()
+        for (tag in listOf("chip_Home", "chip_Edit", "chip_Settings", "chip_More")) rule.onNodeWithTag(tag).assertIsDisplayed()
+        // 3.14.0: the expert tools are behind "More tools"
+        rule.onNodeWithTag("chip_Live").assertDoesNotExist()
+        rule.onNodeWithTag("chip_More").performClick()
+        for (tag in listOf("chip_Live", "chip_Mapping")) rule.onNodeWithTag(tag).assertIsDisplayed()
     }
 
     @Test fun homeEditSettingsAndLiveDoWhatTheyDidBefore() {
@@ -106,9 +110,9 @@ class ControllerMenuUiTest {
         rule.onNodeWithTag("quickMenu").assertDoesNotExist()
         rule.onNodeWithTag("chip_Close").performClick()
 
-        openMenu(); rule.onNodeWithTag("chip_Live").performClick()
+        openMenu(); rule.onNodeWithTag("chip_More").performClick(); rule.onNodeWithTag("chip_Live").performClick()
         rule.onNodeWithText("pointers=", substring = true).assertIsDisplayed()
-        openMenu(); rule.onNodeWithText("Live ON").assertIsDisplayed()
+        openMenu(); rule.onNodeWithText("Presses ON").assertIsDisplayed() // a tool is on: the tools row is open by itself
         rule.onNodeWithTag("chip_Live").performClick()
         rule.onNodeWithText("pointers=", substring = true).assertDoesNotExist()
 

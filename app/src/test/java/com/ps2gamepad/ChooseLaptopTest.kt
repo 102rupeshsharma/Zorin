@@ -283,7 +283,7 @@ class ChooseLaptopUiTest {
             hid.emit(HidEvent.ConnectionChanged(laptopA, HidStateReducer.STATE_CONNECTED))
             vm.navigate(Screen.HOME)
         }
-        rule.onNodeWithText("Choose another laptop / pair a new one").performScrollTo().performClick()
+        rule.onNodeWithText("Change PC or add a new one").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(Screen.LAPTOPS, vm.screen.value) }
         rule.onNodeWithTag("laptop_AA:AA_btn").assertIsDisplayed() // shows "Connected ✓"
         rule.onNodeWithText("Connected ✓").assertIsDisplayed()
@@ -342,7 +342,7 @@ class NewLaptopJourneyUiTest {
     }
 
     private fun makeVisibleAndPairFromTheNewLaptop() {
-        rule.onNodeWithText("Choose another laptop / pair a new one").performScrollTo().performClick()
+        rule.onNodeWithText("Change PC or add a new one").performScrollTo().performClick()
         rule.onNodeWithTag("laptopVisible").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(1, discoverable); assertEquals("the old laptop is let go", 1, hid.disconnects) }
         rule.runOnIdle { hid.emit(HidEvent.ConnectionChanged(laptopA, HidStateReducer.STATE_DISCONNECTED)) }
@@ -369,7 +369,7 @@ class NewLaptopJourneyUiTest {
     }
 
     @Test fun goingHomeAndTappingConnectAlsoReachesTheNewLaptop() {
-        rule.onNodeWithText("Choose another laptop / pair a new one").performScrollTo().performClick()
+        rule.onNodeWithText("Change PC or add a new one").performScrollTo().performClick()
         rule.onNodeWithTag("laptopVisible").performScrollTo().performClick()
         rule.runOnIdle { hid.emit(HidEvent.ConnectionChanged(laptopA, HidStateReducer.STATE_DISCONNECTED)) }
         // paired on the laptop, but this phone gave the app no "paired" event; the person goes back and taps Connect

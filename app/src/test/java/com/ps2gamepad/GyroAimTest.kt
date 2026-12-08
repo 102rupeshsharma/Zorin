@@ -264,8 +264,8 @@ class GyroChipUiTest {
     }
 
     @Test fun gyroChipTurnsGyroAimOnAndOff() {
-        rule.onNodeWithTag("menuButton").performClick() // 3.7.0: Gyro ON/OFF is in the menu (it stays open)
-        rule.onNodeWithTag("chip_gyro").assertTextEquals("Gyro OFF")
+        rule.onNodeWithTag("menuButton").performClick(); rule.onNodeWithTag("chip_More").performClick() // Phone aim is under More tools (the menu stays open)
+        rule.onNodeWithTag("chip_gyro").assertTextEquals("Phone aim")
         assertTrue(!motion.running)
         rule.onNodeWithTag("chip_gyro").performClick()
         rule.runOnIdle { assertTrue(vm.activeProfile.value.gyroAim.enabled); assertTrue("sensors on", motion.running) }

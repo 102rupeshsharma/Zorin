@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.ps2gamepad.bluetooth.HidEvent
 import com.ps2gamepad.bluetooth.HidStateReducer
 import com.ps2gamepad.model.BluetoothState
@@ -96,6 +97,7 @@ class PortraitScreensUiTest {
         for ((tag, screen) in targets) {
             rule.runOnIdle { vm.navigate(Screen.HOME) }
             openMore()
+            if (tag == "dash_connection" || tag == "dash_calibration") rule.onNodeWithTag("advancedToggle").performScrollTo().performClick() // 3.14.0: under Advanced
             rule.onNodeWithTag(tag).performScrollTo().performClick()
             rule.runOnIdle { assertEquals(tag, screen, vm.screen.value) }
         }
@@ -106,6 +108,7 @@ class PortraitScreensUiTest {
         rule.onNodeWithTag("preview").assertIsDisplayed()
         rule.onNodeWithTag("sw_labels").performScrollTo().performClick()
         rule.runOnIdle { assertFalse(vm.activeProfile.value.appearance.showLabels) }
+        rule.onNodeWithTag("customizeAdvanced").performScrollTo().performClick() // 3.14.0: under "Advanced settings"
         rule.onNodeWithTag("op_DPAD").performScrollTo().performClick()
         rule.onNodeWithTag("tab_RIGHT").performScrollTo().performClick()
         rule.onNodeWithTag("sw_invert").performScrollTo().performClick()
@@ -117,7 +120,7 @@ class PortraitScreensUiTest {
         rule.waitForIdle()
         // the buttons of a profile further down the list are reachable and work
         val target = vm.profiles.value.profiles.last { !it.builtIn || it.id != vm.profiles.value.activeId }
-        rule.onNodeWithTag("profile_${target.id}").performScrollTo()
+        rule.onNodeWithTag("profileList").performScrollToNode(androidx.compose.ui.test.hasTestTag("profile_${target.id}")) // lazy list: scroll the list to it
         rule.onNodeWithTag("use_${target.id}", useUnmergedTree = true).performScrollTo().performClick()
         rule.runOnIdle { assertEquals(target.id, vm.profiles.value.activeId) }
     }
@@ -133,6 +136,7 @@ class PortraitScreensUiTest {
     @Test fun diagnosticsAndCalibrationInPortrait() {
         rule.runOnIdle { vm.navigate(Screen.DIAGNOSTICS) }
         rule.onNodeWithText("Reset All Inputs").performScrollTo().performClick()
+        rule.onNodeWithTag("diagTechnical").performScrollTo().performClick() // 3.14.0: measurements are under "Technical details"
         rule.onNodeWithText("Reset counters").performScrollTo().assertIsDisplayed()
         rule.runOnIdle { vm.navigate(Screen.CALIBRATION) }
         rule.onNodeWithTag("calStick_LEFT").assertIsDisplayed()

@@ -373,7 +373,12 @@ class Features312ViewModelTest {
         connectBluetooth()
         vm.updatePcLink { it.copy(enabled = true, controllerOverWifi = true) }
         assertEquals(true, link.config?.controller)
-        assertFalse(vm.inputsReachPc())
+        // 3.14.0: ZorinBridge not there (yet): the presses go over Bluetooth instead of being lost
+        assertTrue("Bluetooth still carries the presses", vm.inputsReachPc())
+        val btFirst = hid.inner.sent.size
+        vm.input.setButton(ControllerButton.SQUARE, true); vm.input.setButton(ControllerButton.SQUARE, false)
+        assertTrue("sent over Bluetooth while ZorinBridge is not connected", hid.inner.sent.size > btFirst)
+        assertTrue(link.reports.isEmpty())
         link.bridgeAnswers()
         assertTrue(vm.inputsReachPc())
         val btBefore = hid.inner.sent.size
@@ -384,6 +389,23 @@ class Features312ViewModelTest {
         assertEquals("trigger bytes always go over Wi-Fi", 8, link.reports.last().size)
         link.rumble!!.invoke(90, 0)
         assertEquals(90, rumble.played.last().first)
+    }
+
+    @Test fun controllerOverWifiFallsBackToBluetoothWhenZorinBridgeGoesAway() {
+        connectBluetooth()
+        vm.updatePcLink { it.copy(enabled = true, controllerOverWifi = true) }
+        link.bridgeAnswers()
+        vm.input.setButton(ControllerButton.CROSS, true)
+        assertTrue(HidReportManager.decode(link.reports.last()).isPressed(ControllerButton.CROSS))
+        // ZorinBridge closed on the PC (or the Wi-Fi dropped)
+        link.s.value = LinkState(LinkPhase.SEARCHING)
+        assertTrue("still reaches the PC over Bluetooth", vm.inputsReachPc())
+        val btBefore = hid.inner.sent.size
+        val wifiBefore = link.reports.size
+        vm.input.setButton(ControllerButton.CIRCLE, true)
+        assertTrue("the press went over Bluetooth", hid.inner.sent.size > btBefore)
+        assertTrue(HidReportManager.decode(hid.inner.sent.last()).isPressed(ControllerButton.CIRCLE))
+        assertEquals("nothing more over Wi-Fi", wifiBefore, link.reports.size)
     }
 
     @Test fun pcKeysAreHeldPerSource() {
@@ -487,7 +509,7 @@ class Features312UiTest {
     }
 
     @Test fun menuHasTheNewTilesAndStatsShow() {
-        rule.onNodeWithTag("menuButton").performClick()
+        rule.onNodeWithTag("menuButton").performClick(); rule.onNodeWithTag("chip_More").performClick()
         rule.onNodeWithTag("chip_Stats").assertIsDisplayed()
         rule.onNodeWithTag("chip_Mouse").assertIsDisplayed()
         rule.onNodeWithTag("chip_Stats").performClick()
@@ -496,7 +518,7 @@ class Features312UiTest {
     }
 
     @Test fun mouseAndKeyboardPanelOpensAndCloses() {
-        rule.onNodeWithTag("menuButton").performClick()
+        rule.onNodeWithTag("menuButton").performClick(); rule.onNodeWithTag("chip_More").performClick()
         rule.onNodeWithTag("chip_Mouse").performClick()
         rule.onNodeWithTag("touchpadPanel").assertIsDisplayed()
         rule.onNodeWithTag("touchpad_close").performClick()
