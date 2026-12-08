@@ -203,6 +203,7 @@ class ChooseLaptopViewModelTest {
         paired = listOf(laptopA, laptopB)
         scanner.finishPairing(laptopB.address, ok = true); runCurrent()
         assertEquals(null, vm.pairing.value)
+        advanceTimeBy(MainViewModel.NEW_LAPTOP_WAIT_MS + 100); runCurrent() // 3.13.0: Windows first sets up the controller
         assertEquals("connects to the newly paired laptop, not A", listOf(laptopB.address), hid.connects)
         connected(laptopB)
         assertEquals(laptopB, vm.knownPc)
@@ -290,8 +291,9 @@ class ChooseLaptopUiTest {
 
     @Test fun searchShowsNewLaptopsAndPairsTheChosenOne() {
         rule.onNodeWithTag("homeAction").performClick()
-        rule.onNodeWithTag("laptopSearch").performScrollTo().performClick()
+        // 3.13.0: opening the screen searches by itself (asking for the scan permission first)
         rule.runOnIdle { assertEquals("asks for the scan permission first", 1, scanAsked); assertEquals(1, scanner.starts) }
+        rule.onNodeWithText("Stop searching").performScrollTo().assertIsDisplayed()
         val newLaptop = HostDevice("DD:DD", "GAMING-PC", isComputer = true)
         rule.runOnIdle { scanner.found.value = listOf(laptopA, newLaptop); scanner.scanning.value = false }
         rule.onNodeWithText("GAMING-PC").performScrollTo().assertIsDisplayed()

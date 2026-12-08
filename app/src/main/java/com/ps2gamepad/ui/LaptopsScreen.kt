@@ -54,7 +54,11 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
     val newOnes = found.filter { it.address !in pairedAddresses }
     val lastUsed = vm.knownPc?.address
 
-    LaunchedEffect(Unit) { vm.refreshBondedHosts() }
+    LaunchedEffect(Unit) {
+        vm.refreshBondedHosts()
+        // 3.13.0: "pair a new one" shows the devices nearby straight away (no extra Search tap)
+        if (vm.canSearch && !searching && pairing == null) actions.requestScanPermission { vm.startSearch() }
+    }
     // A NEW connection made from this screen: back to the start screen ("Connected ✓", Open Controller).
     val connectedAtEntry = remember { hid.connectedHost?.address }
     LaunchedEffect(hid.connectedHost?.address) {
@@ -94,18 +98,21 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
                 }
             }
 
-            Section("Add a new laptop") {
+            Section("Pair a new device") {
                 Text(
-                    "On the new laptop open Settings → Bluetooth & devices → Add device → Bluetooth, so it can be found. " +
-                        "Then search here and tap it.",
+                    "Devices near this phone are listed below (PCs first). Not there? On the PC open Settings → Bluetooth & devices → " +
+                        "Add device → Bluetooth so it can be found, then tap Search again.",
                     color = Palette.TextDim, fontSize = 12.sp,
                 )
                 if (vm.canSearch) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PillButton(if (searching) "Stop searching" else "Search for laptops", primary = !searching, tag = "laptopSearch") {
+                        PillButton(if (searching) "Stop searching" else "Search again", primary = !searching, tag = "laptopSearch") {
                             if (searching) vm.stopSearch() else actions.requestScanPermission { vm.startSearch() }
                         }
-                        if (searching) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                        if (searching) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Text("Looking for devices nearby…", color = Palette.TextDim, fontSize = 12.sp)
+                        }
                     }
                     if (!searching && newOnes.isEmpty()) {
                         Text("Nothing found yet.", color = Palette.TextDim, fontSize = 12.sp, modifier = Modifier.testTag("laptopNoneFound"))

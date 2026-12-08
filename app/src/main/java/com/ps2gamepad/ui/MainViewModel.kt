@@ -361,14 +361,34 @@ class MainViewModel(
             ?: computerHosts.singleOrNull()
 
     /**
-     * Called whenever the app comes to the foreground (and after permissions are granted). 3.3.0:
-     * it only names the phone "ZORIN". Nothing connects until the user taps Connect
-     * ([connectNow]). After that, the existing behaviour stays: the gamepad is re-registered when
-     * the app comes back, and a lost connection is retried.
+     * Called whenever the app comes to the foreground (and after permissions are granted). It names the
+     * phone "ZORIN". 3.13.0: when the app is opened and a laptop was connected before, it connects to that
+     * laptop by itself (once per launch, like tapping Connect). Without a previous connection nothing
+     * starts until the user taps Connect ([connectNow]). After that, the existing behaviour stays: the
+     * gamepad is re-registered when the app comes back, and a lost connection is retried.
      */
     fun autoStart() {
         if (permission.value != PermissionState.GRANTED || bluetoothState.value != BluetoothState.ENABLED) return
         applyPhoneName()
+        connectLastLaptopOnOpen()
+    }
+
+    /** The open-the-app auto connect ran (or was ruled out) for this launch. */
+    private var openConnectDone = false
+    /** autoStart() ran before the saved settings (with the last laptop) were loaded: check again once they are. */
+    private var openConnectWhenLoaded = false
+
+    private fun connectLastLaptopOnOpen() {
+        if (openConnectDone) return
+        if (!settings.loaded.value) { openConnectWhenLoaded = true; return }
+        openConnectDone = true
+        if (userUnregistered || userDisconnected || wantRegistered || hidState.value.isConnected) return
+        val address = profiles.value.lastConnection?.address ?: return
+        refreshBondedHosts()
+        val pc = _bondedHosts.value.firstOrNull { it.address == address }
+        if (pc == null) { log.add("The laptop used last is no longer paired with this phone: not connecting by itself"); return }
+        log.add("App opened: connecting to ${pc.displayName} (used last)")
+        connectNow()
     }
 
     private val _connectRequested = MutableStateFlow(false)
@@ -519,6 +539,7 @@ class MainViewModel(
     }
 
     private fun tryLaptop(h: HostDevice, previous: HostDevice?) {
+        laptopScanner?.stop() // a running search hogs the radio and makes connecting slow or fail
         _connectingTo.value = h
         log.add(if (previous == null) "Connecting to ${h.displayName}" else "${previous.displayName} did not answer: trying ${h.displayName}")
         hid.connect(h.address)
@@ -598,12 +619,33 @@ class MainViewModel(
             if (ok) {
                 log.add("Paired with ${host.displayName}")
                 refreshBondedHosts()
-                chooseLaptop(host)
+                connectAfterPairing(host)
             } else {
                 log.add("Pairing with ${host.displayName} failed or was cancelled")
             }
         }
         if (!started) { _pairing.value = null; log.add("Could not start pairing with ${host.displayName}") }
+    }
+
+    /**
+     * 3.13.0: right after pairing, Windows reads the phone's services and installs the game controller.
+     * Connecting at that very moment often failed ("Connect after pairing does not work": the PC listed
+     * the phone as paired with no controller). Wait like [onLaptopPaired] does: until the app is visible
+     * again, then [NEW_LAPTOP_WAIT_MS] (longer if the laptop is connecting by itself), then connect.
+     */
+    private fun connectAfterPairing(host: HostDevice) {
+        newLaptopJob?.cancel()
+        _connectingTo.value = host
+        newLaptopJob = viewModelScope.launch {
+            var waited = 0L
+            while (!inForeground && waited < FOREGROUND_WAIT_MS) { delay(500); waited += 500 }
+            if (!inForeground) { _connectingTo.value = null; return@launch }
+            delay(NEW_LAPTOP_WAIT_MS)
+            if (hidState.value.connection is ConnectionState.Connecting) delay(ATTEMPT_MS) // the laptop is connecting by itself
+            if (hidState.value.connectedHost?.address == host.address) return@launch
+            log.add("Connecting to the newly paired ${host.displayName}")
+            chooseLaptop(host)
+        }
     }
 
     /**
@@ -731,6 +773,7 @@ class MainViewModel(
         viewModelScope.launch {
             settings.loaded.collect { loaded ->
                 if (loaded && registerWhenLoaded) { registerWhenLoaded = false; if (wantRegistered) registerInternal() }
+                if (loaded && openConnectWhenLoaded) { openConnectWhenLoaded = false; if (inForeground) autoStart() }
             }
         }
         // battery saver also covers the saved setting once it is loaded from disk

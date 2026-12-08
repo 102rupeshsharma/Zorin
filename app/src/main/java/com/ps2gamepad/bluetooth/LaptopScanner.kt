@@ -64,17 +64,25 @@ class AndroidLaptopScanner(
         try { ensureRegistered() } catch (_: Exception) {}
     }
 
+    /** True from start() until stop(): late name updates still belong to this search after discovery ends. */
+    @Volatile private var collecting = false
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
-                BluetoothDevice.ACTION_FOUND -> {
+                // 3.13.0: also NAME_CHANGED. A PC is often FOUND before its name is known; it used to be dropped
+                // then and never shown, so the list missed devices that were right next to the phone.
+                BluetoothDevice.ACTION_FOUND, BluetoothDevice.ACTION_NAME_CHANGED -> {
+                    if (!collecting) return
                     val d = device(i) ?: return
-                    if (d.type == BluetoothDevice.DEVICE_TYPE_LE) return // HID device profile is classic Bluetooth
-                    val name = try { d.name } catch (_: SecurityException) { null } ?: return // unnamed = not a laptop the user can recognise
-                    val major = d.bluetoothClass?.majorDeviceClass
-                    val host = HostDevice(d.address, name, isComputer = major == null || major == BluetoothClass.Device.Major.COMPUTER)
-                    _found.value = (_found.value.filter { it.address != host.address } + host)
-                        .sortedWith(compareBy({ !it.isComputer }, { it.displayName.lowercase() }))
+                    try {
+                        if (d.type == BluetoothDevice.DEVICE_TYPE_LE) return // HID device profile is classic Bluetooth
+                        val name = d.name ?: i.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: return // no name yet: NAME_CHANGED adds it later
+                        val major = d.bluetoothClass?.majorDeviceClass
+                        val host = HostDevice(d.address, name, isComputer = major == null || major == BluetoothClass.Device.Major.COMPUTER)
+                        _found.value = (_found.value.filter { it.address != host.address } + host)
+                            .sortedWith(compareBy({ !it.isComputer }, { it.displayName.lowercase() }))
+                    } catch (_: SecurityException) {}
                 }
                 BluetoothAdapter.ACTION_DISCOVERY_STARTED -> _scanning.value = true
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> _scanning.value = false
@@ -102,6 +110,7 @@ class AndroidLaptopScanner(
         if (registered) return
         val f = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothDevice.ACTION_NAME_CHANGED)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
@@ -115,12 +124,13 @@ class AndroidLaptopScanner(
         ensureRegistered()
         _found.value = emptyList()
         if (a.isDiscovering) a.cancelDiscovery()
-        a.startDiscovery().also { _scanning.value = it }
+        a.startDiscovery().also { _scanning.value = it; collecting = it }
     } catch (e: SecurityException) {
         false
     }
 
     override fun stop() {
+        collecting = false
         try { adapter()?.cancelDiscovery() } catch (_: SecurityException) {}
         _scanning.value = false
     }
