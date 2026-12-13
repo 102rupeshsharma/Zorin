@@ -561,16 +561,16 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download ZORIN for Android (v3.14.1, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.14.1)**
+### **[⬇️ Download ZORIN for Android (v3.14.2, 2.9 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.14.2)**
 
 Tap the link **on your Android phone**, open the downloaded file and tap **Install**. The installer must say
-**ZORIN** (version 3.14.1); if it shows an older version or says PadLink, you opened an old download: delete the
-old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.12 - 3.14 update in place: your loadouts stay.
+**ZORIN** (version 3.14.2); if it shows an older version or says PadLink, you opened an old download: delete the
+old `.apk` files in **Files → Download** and tap the link again.
 
-**Coming from PadLink?** Uninstall PadLink first (this version is signed differently, so it cannot install
-over it). Your loadouts start fresh.
+**Updating from 3.14.1 or earlier / PadLink?** Uninstall the older app first (this build is signed with a
+different key, so it cannot install over it). Your loadouts start fresh.
 
-SHA-256: `28803667ca3e3604505e4129999d3253309d3fb555a15305d422aa371355b539`
+SHA-256: `deb219db56d84b8ec89d6aeb10b751c213b40b0f48a2cf5a28ca9893c7af00b2`
 
 ### 💻 2. PC app: only for PC games and ports
 

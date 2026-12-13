@@ -1,5 +1,17 @@
 # Release notes
 
+## ZORIN 3.14.2 (versionCode 37), 2026-12-13: pairing & HID connection sync fix
+
+Signed with the debug key (`uninstall` earlier ZORIN builds before installing).
+
+- **Fixed: "Pair & connect" / Windows showing Connected while the phone never connects:**
+  - `AndroidLaptopScanner` no longer double-fires `onPaired` on top of an app-initiated `pair()` completion.
+  - `MainViewModel.pairAndConnect` clears `userDisconnected` and sets `waitingForNewLaptop = true` even when HID was already registered.
+  - `MainViewModel.connectInTurn` automatically retries `hid.connect()` (up to 3 times) when Windows rejects/disconnects HID while finishing driver setup.
+  - `HidDeviceManager` syncs `BluetoothHidDevice.getConnectionState` / `connectedDevices` instead of reporting `ConnectFailed` when already connecting/connected.
+  - Tracks Bluetooth ACL link state (`ACTION_ACL_CONNECTED` / `ACTION_ACL_DISCONNECTED`) so ACL link-up after Connect triggers controller connect, and repeated HID rejections while ACL is up diagnose **"connected without controller"** with a one-tap **Make phone visible** fix on both Home and Choose a laptop.
+- Tests: 500 unit tests (497 passed, 3 skipped; mocked Bluetooth). Not yet verified on real phone + PC hardware.
+
 ## ZORIN 3.14.1 (versionCode 36), 2026-12-08: connecting works again, the old look is back
 
 Installs over 3.12 - 3.14.0 (same signing key): loadouts and settings stay.
