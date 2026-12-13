@@ -49,6 +49,8 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
     val trying by vm.connectingTo.collectAsStateWithLifecycle()
     val problem by vm.connectProblem.collectAsStateWithLifecycle()
     val forgetInSettings by vm.forgetInSettings.collectAsStateWithLifecycle()
+    val pairedWithoutController by vm.pairedWithoutController.collectAsStateWithLifecycle()
+    val phoneName = vm.phoneName.collectAsStateWithLifecycle().value ?: com.ps2gamepad.bluetooth.PhoneNameControl.GAMEPAD_NAME
     val laptops = bonded.filter { it.isComputer }
     val pairedAddresses = bonded.map { it.address }.toSet()
     val newOnes = found.filter { it.address !in pairedAddresses }
@@ -77,6 +79,13 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
             )
 
             forgetInSettings?.let { h -> ForgetInSettingsCard(h, actions) }
+                ?: pairedWithoutController?.let { h ->
+                    PairedWithoutControllerCard(
+                        h, phoneName = phoneName, busy = pairing != null,
+                        onMakeVisible = { vm.prepareForNewLaptop(); vm.applyPhoneName(); actions.makeDiscoverable() },
+                        onPairAgain = { vm.pairAgain(h) },
+                    )
+                }
                 ?: problem?.let { h -> NoAnswerCard(h, busy = pairing != null, onPairAgain = { vm.pairAgain(h) }, onRetry = { vm.chooseLaptop(h) }) }
 
             Section("Your laptops") {
@@ -135,6 +144,34 @@ fun LaptopsScreen(vm: MainViewModel, actions: AppActions) {
                     vm.prepareForNewLaptop(); actions.makeDiscoverable()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PairedWithoutControllerCard(
+    h: HostDevice,
+    phoneName: String,
+    busy: Boolean,
+    onMakeVisible: () -> Unit,
+    onPairAgain: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0x33E5484D), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0x99E5484D), RoundedCornerShape(16.dp)).padding(14.dp).testTag("noControllerCard"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("${h.displayName} connected without controller", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Your PC shows \"$phoneName\" as Connected, but paired it as a plain phone instead of a game controller.\n" +
+                "1. On ${h.displayName}: Bluetooth & devices → \"$phoneName\" → Remove device.\n" +
+                "2. Tap Make visible below.\n" +
+                "3. On ${h.displayName}: Add device → Bluetooth → choose \"$phoneName\" and confirm the code.",
+            color = Palette.Text, fontSize = 13.sp, lineHeight = 19.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton("Make visible", primary = true, tag = "fixMakeVisible") { onMakeVisible() }
+            PillButton(if (busy) "Pairing…" else "Pair again", primary = false, tag = "pairAgain") { if (!busy) onPairAgain() }
         }
     }
 }

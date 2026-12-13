@@ -47,6 +47,8 @@ interface LaptopScanner {
      * (the laptop shows the phone as "Connected"), even when no game controller connection follows.
      */
     fun onLinkUp(listener: (String) -> Unit) {}
+    /** 3.14.2: [listener] (main thread) gets the address when a device's Bluetooth ACL link drops. */
+    fun onLinkDown(listener: (String) -> Unit) {}
 }
 
 @SuppressLint("MissingPermission") // every call is guarded by try/catch SecurityException
@@ -70,9 +72,15 @@ class AndroidLaptopScanner(
     }
 
     private var linkListener: ((String) -> Unit)? = null
+    private var linkDownListener: ((String) -> Unit)? = null
 
     override fun onLinkUp(listener: (String) -> Unit) {
         linkListener = listener
+        try { ensureRegistered() } catch (_: Exception) {}
+    }
+
+    override fun onLinkDown(listener: (String) -> Unit) {
+        linkDownListener = listener
         try { ensureRegistered() } catch (_: Exception) {}
     }
 
@@ -90,8 +98,7 @@ class AndroidLaptopScanner(
                     try {
                         if (d.type == BluetoothDevice.DEVICE_TYPE_LE) return // HID device profile is classic Bluetooth
                         val name = d.name ?: i.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: return // no name yet: NAME_CHANGED adds it later
-                        val major = d.bluetoothClass?.majorDeviceClass
-                        val host = HostDevice(d.address, name, isComputer = major == null || major == BluetoothClass.Device.Major.COMPUTER)
+                        val host = HostDevice(d.address, name, isComputer = BluetoothManagerHelper.isComputerDevice(d))
                         _found.value = (_found.value.filter { it.address != host.address } + host)
                             .sortedWith(compareBy({ !it.isComputer }, { it.displayName.lowercase() }))
                     } catch (_: SecurityException) {}
@@ -103,13 +110,16 @@ class AndroidLaptopScanner(
                     val state = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
                     val prev = i.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.BOND_NONE)
                     when {
-                        state == BluetoothDevice.BOND_BONDED -> pending.remove(d.address)?.invoke(true)
+                        state == BluetoothDevice.BOND_BONDED -> {
+                            val cb = pending.remove(d.address)
+                            if (cb != null) cb(true) else pairedListener?.invoke(d.address)
+                        }
                         state == BluetoothDevice.BOND_NONE && prev == BluetoothDevice.BOND_BONDING -> pending.remove(d.address)?.invoke(false)
                     }
                     if (state == BluetoothDevice.BOND_NONE) forgetting.remove(d.address)?.invoke(true)
-                    if (state == BluetoothDevice.BOND_BONDED) pairedListener?.invoke(d.address)
                 }
                 BluetoothDevice.ACTION_ACL_CONNECTED -> device(i)?.let { d -> linkListener?.invoke(d.address) }
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> device(i)?.let { d -> linkDownListener?.invoke(d.address) }
             }
         }
     }
@@ -128,6 +138,7 @@ class AndroidLaptopScanner(
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         ContextCompat.registerReceiver(context.applicationContext, receiver, f, ContextCompat.RECEIVER_EXPORTED)
         registered = true

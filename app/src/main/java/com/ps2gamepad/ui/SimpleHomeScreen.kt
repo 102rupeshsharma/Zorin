@@ -65,8 +65,9 @@ fun SimpleHomeScreen(vm: MainViewModel, actions: AppActions) {
     val player by vm.player.collectAsStateWithLifecycle()
     val phoneName = name ?: PhoneNameControl.GAMEPAD_NAME
     val trying by vm.connectingTo.collectAsStateWithLifecycle()
+    val noController by vm.pairedWithoutController.collectAsStateWithLifecycle()
     val st = simpleStatus(bt, perm, hid, vm.knownPc, phoneName, started = vm.started, connecting = connecting,
-        trying = trying, otherLaptops = (vm.connectCandidates().size - 1).coerceAtLeast(0))
+        trying = trying, otherLaptops = (vm.connectCandidates().size - 1).coerceAtLeast(0), pairedWithoutController = noController)
     BackHandler { actions.exit() }
 
     Box(
@@ -125,7 +126,7 @@ fun SimpleHomeScreen(vm: MainViewModel, actions: AppActions) {
                                 SimpleAction.ALLOW_PERMISSION -> actions.requestPermissions()
                                 SimpleAction.TURN_ON_BLUETOOTH -> actions.enableBluetooth()
                                 SimpleAction.RETRY_SETUP -> vm.register()
-                                SimpleAction.MAKE_VISIBLE -> { vm.applyPhoneName(); actions.makeDiscoverable() }
+                                SimpleAction.MAKE_VISIBLE -> { vm.prepareForNewLaptop(); vm.applyPhoneName(); actions.makeDiscoverable() }
                                 SimpleAction.CONNECT_PC -> vm.connectKnownPc()
                                 // no laptop known (none yet, or several paired): let the user pick one
                                 SimpleAction.CONNECT -> if (vm.knownPc == null) vm.navigate(Screen.LAPTOPS) else vm.connectNow()

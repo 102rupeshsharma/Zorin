@@ -286,13 +286,42 @@ class HidDeviceManager(
             }
             try {
                 val device = adapterProvider()?.getRemoteDevice(address) ?: return@runOnCallbackThread
+                if (syncProfileState(hid, device)) return@runOnCallbackThread
                 log("connect(${device.name ?: address})")
-                if (!hid.connect(device)) dispatch(HidEvent.ConnectFailed("connect() returned false"))
+                if (!hid.connect(device) && !syncProfileState(hid, device)) {
+                    dispatch(HidEvent.ConnectFailed("connect() returned false"))
+                }
             } catch (e: Exception) {
                 log("connect failed: ${e.message}")
                 dispatch(HidEvent.ConnectFailed(e.message ?: "connect failed"))
             }
         }
+    }
+
+    private fun syncProfileState(hid: BluetoothHidDevice, device: BluetoothDevice): Boolean {
+        val state = runCatching { hid.getConnectionState(device) }.getOrDefault(BluetoothProfile.STATE_DISCONNECTED)
+        val h = host(device)
+        return when (state) {
+            BluetoothProfile.STATE_CONNECTED -> {
+                log("HID already connected to ${h.displayName}")
+                markConnected(device)
+                dispatch(HidEvent.ConnectionChanged(h, BluetoothProfile.STATE_CONNECTED))
+                true
+            }
+            BluetoothProfile.STATE_CONNECTING -> {
+                log("HID already connecting to ${h.displayName}")
+                dispatch(HidEvent.ConnectionChanged(h, BluetoothProfile.STATE_CONNECTING))
+                true
+            }
+            else -> false
+        }
+    }
+
+    private fun markConnected(device: BluetoothDevice) {
+        connectedDevice = device
+        // Start the host from a known neutral baseline in the registered descriptor's length.
+        val neutral = HidReportManager.fit(HidReportManager.NEUTRAL_REPORT, registeredExtended, registeredAdvanced)
+        lock.withLock { queue.clear(); queue.offer(PendingReport(neutral, SystemClock.uptimeMillis())); hasWork.signal() }
     }
 
     override fun disconnect() {
@@ -337,6 +366,13 @@ class HidDeviceManager(
             log("onAppStatusChanged(registered=$registered, plugged=${pluggedDevice?.let { host(it).displayName }})")
             dispatch(HidEvent.AppStatusChanged(registered))
             if (!registered) { clearConnection(); return }
+            val already = if (connectedDevice == null) runCatching { hidDevice?.connectedDevices?.firstOrNull() }.getOrNull() else null
+            if (already != null) {
+                log("HID host ${host(already).displayName} already connected")
+                markConnected(already)
+                dispatch(HidEvent.ConnectionChanged(host(already), BluetoothProfile.STATE_CONNECTED))
+                return
+            }
             // The stack reports the last host as "plugged"; reconnect to it like a real controller would.
             if (pluggedDevice != null && connectedDevice == null && autoConnectPlugged) {
                 try {
@@ -350,13 +386,7 @@ class HidDeviceManager(
             val h = host(device)
             log("onConnectionStateChanged(${h.displayName}, ${stateName(state)})")
             when (state) {
-                BluetoothProfile.STATE_CONNECTED -> {
-                    connectedDevice = device
-                    // Start the host from a known neutral baseline.
-                    // in the registered descriptor's length (diagonal / trigger bytes included)
-                    val neutral = HidReportManager.fit(HidReportManager.NEUTRAL_REPORT, registeredExtended, registeredAdvanced)
-                    lock.withLock { queue.clear(); queue.offer(PendingReport(neutral, SystemClock.uptimeMillis())); hasWork.signal() }
-                }
+                BluetoothProfile.STATE_CONNECTED -> markConnected(device)
                 BluetoothProfile.STATE_DISCONNECTED -> if (connectedDevice == null || connectedDevice?.address == device.address) clearConnection()
             }
             dispatch(HidEvent.ConnectionChanged(h, state))

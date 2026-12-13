@@ -37,6 +37,8 @@ fun simpleStatus(
     trying: HostDevice? = null,
     /** How many OTHER paired laptops Connect tries when the first one does not answer. */
     otherLaptops: Int = 0,
+    /** 3.14.2: PC has an active Bluetooth link (Windows shows "Connected") but rejected HID. */
+    pairedWithoutController: HostDevice? = null,
 ): SimpleStatus = when {
     bt == BluetoothState.UNAVAILABLE -> SimpleStatus(
         "This phone has no Bluetooth", "The app cannot work on this device.", Severity.BAD, SimpleAction.NONE_WAIT, "")
@@ -67,6 +69,10 @@ fun simpleStatus(
         else if (knownPc != null) "Turn on Bluetooth on ${knownPc.displayName}, then tap Connect. Another laptop? Tap \"Choose another laptop\"."
         else "Tap Connect to choose your laptop or pair a new one.",
         Severity.WARN, SimpleAction.CONNECT, "Connect")
+    pairedWithoutController != null -> SimpleStatus(
+        "${pairedWithoutController.displayName} has no controller",
+        "Your PC shows \"$phoneName\" as Connected, but without the game controller service. On ${pairedWithoutController.displayName}: Bluetooth & devices → \"$phoneName\" → Remove device, tap Fix below, then Add device → Bluetooth → \"$phoneName\" on your PC.",
+        Severity.BAD, SimpleAction.MAKE_VISIBLE, "Make phone visible")
     hid.registration is RegistrationState.Failed -> SimpleStatus(
         "Setup failed", "The phone refused to start the gamepad (${(hid.registration as RegistrationState.Failed).reason}). Tap Try again.",
         Severity.BAD, SimpleAction.RETRY_SETUP, "Try again")

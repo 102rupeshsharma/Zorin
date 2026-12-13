@@ -72,8 +72,7 @@ class BluetoothManagerHelper(private val context: Context) {
         adapter?.bondedDevices.orEmpty()
             .filter { it.type != BluetoothDevice.DEVICE_TYPE_LE } // HID device profile is classic BR/EDR
             .map { d ->
-                val major = d.bluetoothClass?.majorDeviceClass
-                HostDevice(d.address, d.name, isComputer = major == null || major == BluetoothClass.Device.Major.COMPUTER)
+                HostDevice(d.address, d.name, isComputer = isComputerDevice(d))
             }
             .sortedBy { it.displayName.lowercase() }
     } catch (e: SecurityException) {
@@ -90,6 +89,11 @@ class BluetoothManagerHelper(private val context: Context) {
     }
 
     companion object {
+        fun isComputerDevice(d: BluetoothDevice): Boolean {
+            val major = try { d.bluetoothClass?.majorDeviceClass } catch (_: SecurityException) { null }
+            return major == null || major == BluetoothClass.Device.Major.COMPUTER || major == BluetoothClass.Device.Major.UNCATEGORIZED
+        }
+
         fun discoverableIntent(seconds: Int = 300): Intent =
             Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, seconds)
 

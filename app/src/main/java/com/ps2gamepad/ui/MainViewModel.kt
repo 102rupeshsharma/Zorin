@@ -419,6 +419,7 @@ class MainViewModel(
         autoRegisterAttempts = 0
         _connectRequested.value = true
         _connectProblem.value = null
+        _pairedWithoutController.value = null
         // Connect was tapped: no longer only waiting for a new laptop, so every paired laptop is tried
         waitingForNewLaptop = false
         newLaptopJob?.cancel()
@@ -426,7 +427,7 @@ class MainViewModel(
         val waitMs = maxOf(CONNECT_TIMEOUT_MS, ATTEMPT_MS * connectCandidates().size + 4_000)
         connectTimeoutJob = viewModelScope.launch {
             delay(waitMs)
-            if (!hidState.value.isConnected) { _connectRequested.value = false; log.add("Connect: no answer from the laptop") }
+            if (!hidState.value.isConnected && _pairing.value == null) { _connectRequested.value = false; log.add("Connect: no answer from the laptop") }
         }
         val pc = knownPc
         when (hidState.value.registration) {
@@ -467,7 +468,7 @@ class MainViewModel(
         connectTimeoutJob?.cancel()
         connectTimeoutJob = viewModelScope.launch {
             delay(CONNECT_TIMEOUT_MS)
-            if (!hidState.value.isConnected) { _connectRequested.value = false; log.add("Connect: no answer from the laptop") }
+            if (!hidState.value.isConnected && _pairing.value == null) { _connectRequested.value = false; log.add("Connect: no answer from the laptop") }
         }
         if (hidState.value.registration == RegistrationState.NotRegistered || hidState.value.registration is RegistrationState.Failed) {
             log.add("Starting the gamepad")
@@ -479,6 +480,7 @@ class MainViewModel(
     fun chooseLaptop(host: HostDevice) {
         if (permission.value != PermissionState.GRANTED || bluetoothState.value != BluetoothState.ENABLED) return
         waitingForNewLaptop = false
+        _pairedWithoutController.value = null
         chosenHost = host
         lastHost = host
         reconnectJob?.cancel()
@@ -509,6 +511,17 @@ class MainViewModel(
     /** This phone did not let the app remove the old pairing: the user forgets the laptop in Android's settings. */
     val forgetInSettings: StateFlow<HostDevice?> = _forgetInSettings.asStateFlow()
 
+    private val _pairedWithoutController = MutableStateFlow<HostDevice?>(null)
+    /**
+     * 3.14.2: PC has an active Bluetooth link (Windows shows "Connected") but rejected the HID controller
+     * connection — usually because it was paired from the phone as a plain phone without the game controller service.
+     */
+    val pairedWithoutController: StateFlow<HostDevice?> = _pairedWithoutController.asStateFlow()
+
+    /** Addresses with an active Bluetooth ACL link (e.g. Windows showing "Connected"). */
+    private val aclConnected = HashSet<String>()
+    private val hidGeneration = MutableStateFlow(0)
+
     private var connectInTurnJob: Job? = null
 
     /** Every laptop Connect may use: the one used last first, then all other paired laptops. */
@@ -518,6 +531,9 @@ class MainViewModel(
      * Connects to the first laptop of [hosts] that answers, trying them one after the other ([ATTEMPT_MS]
      * each), so Connect works with whichever laptop is switched on and nearby. [chosen]: the user picked
      * this one laptop; if it never answers, [connectProblem] offers Pair again.
+     *
+     * If a PC actively rejects/disconnects HID (e.g. Windows is still finishing driver install after pairing),
+     * retries a couple of times before giving up or flagging [pairedWithoutController].
      */
     private fun connectInTurn(hosts: List<HostDevice>, chosen: Boolean, automatic: Boolean = false) {
         connectInTurnJob?.cancel()
@@ -531,21 +547,58 @@ class MainViewModel(
         cycleIsChosen = chosen
         cycleIsAutomatic = automatic
         _connectProblem.value = null
+        _pairedWithoutController.value = null
+        val maxTries = if (chosen || hosts.size == 1) MAX_CHOSEN_CONNECT_TRIES else 2
+        val gen0 = hidGeneration.value
         tryLaptop(hosts[0], previous = null, stopSearch = !automatic)
         connectInTurnJob = viewModelScope.launch {
+            var aclRejectedHost: HostDevice? = null
             for (i in hosts.indices) {
-                if (i > 0) {
-                    val st = hidState.value
-                    if (st.isConnected || userDisconnected || waitingForNewLaptop || st.registration != RegistrationState.Registered) return@launch
-                    if (automatic && searching.value) { _connectingTo.value = null; _connectRequested.value = false; return@launch }
-                    tryLaptop(hosts[i], previous = hosts[i - 1], stopSearch = !automatic)
+                val h = hosts[i]
+                var sawRejection = false
+                for (attempt in 1..maxTries) {
+                    val genBefore: Int
+                    if (attempt == 1) {
+                        if (i > 0) {
+                            val st = hidState.value
+                            if (st.isConnected || userDisconnected || waitingForNewLaptop || st.registration != RegistrationState.Registered) return@launch
+                            if (automatic && searching.value) { _connectingTo.value = null; _connectRequested.value = false; return@launch }
+                            genBefore = hidGeneration.value
+                            tryLaptop(h, previous = hosts[i - 1], stopSearch = !automatic)
+                        } else {
+                            genBefore = gen0
+                        }
+                    } else {
+                        delay(RETRY_AFTER_DISCONNECT_MS)
+                        val st = hidState.value
+                        if (st.isConnected || userDisconnected || waitingForNewLaptop || st.registration != RegistrationState.Registered) return@launch
+                        if (automatic && searching.value) { _connectingTo.value = null; _connectRequested.value = false; return@launch }
+                        log.add("Retrying controller connection to ${h.displayName} ($attempt/$maxTries)")
+                        genBefore = hidGeneration.value
+                        hid.connect(h.address)
+                    }
+                    val settled = withTimeoutOrNull(ATTEMPT_MS) {
+                        hidGeneration.first { gen ->
+                            val st = hidState.value
+                            st.isConnected || (gen > genBefore && (st.connection is ConnectionState.Disconnected || st.connection is ConnectionState.Error))
+                        }
+                    }
+                    if (hidState.value.isConnected) return@launch
+                    if (settled == null) break // silent timeout (PC off/unreachable): do not retry same host
+                    sawRejection = true
                 }
-                if (withTimeoutOrNull(ATTEMPT_MS) { hidState.first { it.isConnected } } != null) return@launch
+                if (sawRejection && h.address in aclConnected && aclRejectedHost == null) {
+                    aclRejectedHost = h
+                }
             }
             _connectingTo.value = null
             _connectRequested.value = false
             connectTimeoutJob?.cancel()
-            if (chosen) {
+            val noCtrl = aclRejectedHost
+            if (noCtrl != null) {
+                _pairedWithoutController.value = noCtrl
+                log.add("${noCtrl.displayName} is connected over Bluetooth without the game controller service")
+            } else if (chosen) {
                 _connectProblem.value = hosts[0]
                 log.add("${hosts[0].displayName} did not answer (pairing broken on one side?): Pair again offered")
             } else {
@@ -614,8 +667,8 @@ class MainViewModel(
         }
     }
 
-    /** The user dismissed the "did not answer" help. */
-    fun clearConnectProblem() { _connectProblem.value = null; _forgetInSettings.value = null }
+    /** The user dismissed the "did not answer" / "no controller" help. */
+    fun clearConnectProblem() { _connectProblem.value = null; _forgetInSettings.value = null; _pairedWithoutController.value = null }
 
     /** "Search for laptops" (scan permission must already be granted). */
     fun startSearch(): Boolean {
@@ -631,16 +684,20 @@ class MainViewModel(
     fun pairAndConnect(host: HostDevice) {
         val s = laptopScanner ?: return
         stopAutomaticConnecting("pairing ${host.displayName}")
+        _pairedWithoutController.value = null
         _pairing.value = host.address
+        userUnregistered = false
+        userDisconnected = false
+        wantRegistered = true
+        chosenHost = null
+        waitingForNewLaptop = true
+        autoConnectJob?.cancel()
+        reconnectJob?.cancel()
         if (hidState.value.registration == RegistrationState.Registered) { startPairing(s, host); return }
         // 3.6.2: Windows reads the phone's services WHILE pairing. If the gamepad is not registered yet, Windows
         // pairs it as a plain phone: the PC says "Connected" but never treats it as a game controller.
         // So: start the gamepad first (without connecting to any old laptop), then pair.
         log.add("Starting the gamepad before pairing, so ${host.displayName} sees a game controller")
-        chosenHost = null
-        waitingForNewLaptop = true
-        autoConnectJob?.cancel()
-        reconnectJob?.cancel()
         startGamepadForChoice()
         viewModelScope.launch {
             val ready = withTimeoutOrNull(REGISTER_WAIT_MS) {
@@ -711,20 +768,37 @@ class MainViewModel(
         }
     }
 
-    /** The laptop a help card is about ("did not answer" or "remove the old pairing"), null when none is shown. */
-    private fun problemHost(): HostDevice? = _forgetInSettings.value ?: _connectProblem.value
+    /** The laptop a help card is about ("did not answer", "remove the old pairing", or "no controller"), null when none is shown. */
+    private fun problemHost(): HostDevice? = _forgetInSettings.value ?: _connectProblem.value ?: _pairedWithoutController.value
 
     /**
-     * 3.13.0: the laptop of a help card connected to the phone (Windows shows "Connected"), usually because the
-     * person paired it again. The card was left on screen and no controller connection was made; now the card
-     * goes and the phone connects the controller.
+     * 3.13.0 / 3.14.2: a laptop connected to the phone over Bluetooth ACL (Windows shows "Connected").
+     * If a help card was waiting on it, or if the user already started Connect / is waiting for a new
+     * laptop, connect the HID controller now.
      */
     private fun onLaptopLinkUp(address: String) {
-        val problem = problemHost()?.takeIf { it.address == address } ?: return
-        if (hidState.value.isConnected || _connectingTo.value != null) return
-        log.add("${problem.displayName} connected to the phone over Bluetooth: connecting the controller")
-        clearConnectProblem()
-        connectWhenReady(address, problem, switchFromOther = false, why = problem.displayName) { true }
+        aclConnected.add(address)
+        if (hidState.value.isConnected || _connectingTo.value != null || _pairing.value != null) return
+        val activeProblem = problemHost()
+        if (activeProblem != null) {
+            if (activeProblem.address != address || _pairedWithoutController.value?.address == address) return
+            log.add("${activeProblem.displayName} connected to the phone over Bluetooth: connecting the controller")
+            clearConnectProblem()
+            connectWhenReady(address, activeProblem, switchFromOther = false, why = activeProblem.displayName) { true }
+            return
+        }
+        val canAutoJoin = waitingForNewLaptop || (wantRegistered && !userDisconnected && hidState.value.registration == RegistrationState.Registered)
+        if (!canAutoJoin) return
+        refreshBondedHosts()
+        val host = _bondedHosts.value.firstOrNull { it.address == address && it.isComputer } ?: return
+        log.add("${host.displayName} connected over Bluetooth: connecting the controller")
+        connectWhenReady(address, host, switchFromOther = false, why = host.displayName) {
+            waitingForNewLaptop || (wantRegistered && !userDisconnected && !hidState.value.isConnected)
+        }
+    }
+
+    private fun onLaptopLinkDown(address: String) {
+        aclConnected.remove(address)
     }
 
     /**
@@ -747,6 +821,7 @@ class MainViewModel(
     fun prepareForNewLaptop() {
         if (permission.value != PermissionState.GRANTED || bluetoothState.value != BluetoothState.ENABLED) return
         chosenHost = null
+        clearConnectProblem()
         stopAutomaticConnecting("waiting for a new laptop to pair")
         waitingForNewLaptop = true
         laptopScanner?.onPaired(::onLaptopPaired)
@@ -860,6 +935,7 @@ class MainViewModel(
         // 3.13.0: always watch for laptops being paired / connecting, not only after "Make this phone visible"
         laptopScanner?.onPaired(::onLaptopPaired)
         laptopScanner?.onLinkUp(::onLaptopLinkUp)
+        laptopScanner?.onLinkDown(::onLaptopLinkDown)
         viewModelScope.launch { hid.state.collect(::onHidState) }
         viewModelScope.launch { bluetoothState.collect(::onBluetoothState) }
         viewModelScope.launch {
@@ -994,6 +1070,8 @@ class MainViewModel(
 
     fun unregister() {
         userUnregistered = true
+        connectInTurnJob?.cancel()
+        _connectingTo.value = null
         autoConnectJob?.cancel()
         wantRegistered = false
         userDisconnected = true
@@ -1299,6 +1377,7 @@ class MainViewModel(
             _connectingTo.value = null
             _connectProblem.value = null
             _forgetInSettings.value = null
+            _pairedWithoutController.value = null
             chosenHost = null
             waitingForNewLaptop = false
             _connectRequested.value = false
@@ -1323,6 +1402,7 @@ class MainViewModel(
             log.add("WARNING: host connection lost - inputs reset")
             if (chosenHost == null && !waitingForNewLaptop) scheduleReconnect()
         }
+        hidGeneration.value = hidGeneration.value + 1
     }
 
     private fun wasConnectedTo(prev: HidState) = prev.connection is ConnectionState.Connected
@@ -1350,6 +1430,9 @@ class MainViewModel(
         const val CONNECT_TIMEOUT_MS = 20_000L
         /** Connect waits this long for one laptop before trying the next paired laptop. */
         const val ATTEMPT_MS = 8_000L
+        /** Pause before retrying after the PC actively rejected/disconnected HID (e.g. Windows still installing driver). */
+        const val RETRY_AFTER_DISCONNECT_MS = 1_500L
+        const val MAX_CHOSEN_CONNECT_TRIES = 3
         /** Pair & connect waits this long for the gamepad to start before pairing. */
         const val REGISTER_WAIT_MS = 10_000L
         /** After a laptop paired from its side: wait this long for it to connect by itself, then connect from the phone. */
