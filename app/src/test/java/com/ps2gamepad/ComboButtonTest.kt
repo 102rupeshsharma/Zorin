@@ -140,12 +140,15 @@ class ComboButtonUiTest {
         rule.mainClock.autoAdvance = true
     }
 
-    @Test fun comboIsMadeInTheLayoutEditor() {
+    /** Combos can no longer be added; one saved by an earlier version is still edited in the layout editor. */
+    @Test fun aComboAddedEarlierIsEditedInTheLayoutEditor() {
+        rule.runOnIdle { vm.saveLayout(emptyMap(), listOf(ExtraButton("c", ControllerButton.CROSS, 0.5f, 0.3f, steps = listOf(ComboStep(setOf(ControllerButton.L1, ControllerButton.R1)))))) }
         rule.onNodeWithTag("menuButton").performClick() // 3.7.0: Edit is in the menu
         rule.onNodeWithTag("chip_Edit").performClick()
-        rule.onNodeWithTag("chip_+ Combo").performClick()
+        rule.onNodeWithTag("chip_+ Combo").assertDoesNotExist()
+        rule.onNodeWithTag("editx_c").performClick()
         rule.onNodeWithTag("comboEditor").assertIsDisplayed()
-        // step 1: R2 + Cross (default was L1+R1: toggle L1 and R1 off)
+        // step 1: R2 + Cross (it was L1+R1: toggle L1 and R1 off)
         rule.onNodeWithTag("combo_btn_L1").performClick()
         rule.onNodeWithTag("combo_btn_R1").performClick()
         rule.onNodeWithTag("combo_btn_R2").performClick()

@@ -113,7 +113,8 @@ internal fun BoxScope.QuickMenu(
     gyroAvailable: Boolean,
     gyroOn: Boolean,
     mappingOn: Boolean,
-    onMapping: () -> Unit,
+    /** Null = no Mapping tile (mapping mode needs the diagonal buttons, which are off). */
+    onMapping: (() -> Unit)?,
     onHome: () -> Unit,
     onLive: () -> Unit,
     onEdit: () -> Unit,
@@ -164,7 +165,7 @@ internal fun BoxScope.QuickMenu(
             MenuTile("Edit", "chip_Edit", onClick = onEdit) { editIcon(it) }
             MenuTile("Settings", "chip_Settings", onClick = onSettings) { gearIcon(it) }
             if (gyroAvailable) MenuTile(if (gyroOn) "Gyro ON" else "Gyro OFF", "chip_gyro", on = gyroOn, onClick = onGyro) { gyroIcon(it) }
-            MenuTile(if (mappingOn) "Map ON" else "Mapping", "chip_Mapping", on = mappingOn, onClick = onMapping) { mapIcon(it) }
+            if (onMapping != null) MenuTile(if (mappingOn) "Map ON" else "Mapping", "chip_Mapping", on = mappingOn, onClick = onMapping) { mapIcon(it) }
         }
         if (onStats != null || onTilt != null || onMouse != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

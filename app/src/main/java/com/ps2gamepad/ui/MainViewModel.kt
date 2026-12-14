@@ -1141,7 +1141,7 @@ class MainViewModel(
      */
     fun setMappingMode(on: Boolean): Boolean {
         if (on && !profiles.value.diagonalButtons) {
-            log.add("Mapping mode needs Diagonal buttons for emulators (Settings) and pairing again once")
+            log.add("Mapping mode needs the diagonal buttons, which are off")
             return false
         }
         if (_mappingMode.value == on) return true

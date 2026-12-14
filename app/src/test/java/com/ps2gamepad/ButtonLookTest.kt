@@ -216,9 +216,11 @@ class ButtonLookUiTest {
         assertEquals("the rest still works", ControllerButton.CROSS.mask, press("btn_CROSS"))
     }
 
-    @Test fun addAButtonWithItsOwnTextAndShape() {
+    /** Buttons can no longer be added; one saved by an earlier version keeps its editor. */
+    @Test fun aButtonAddedEarlierCanStillGetItsOwnTextAndShape() {
+        rule.runOnIdle { vm.saveLayout(emptyMap(), listOf(ExtraButton("x", ControllerButton.CROSS, 0.5f, 0.55f))) }
         openEditor()
-        rule.onNodeWithTag("chip_+ Button").performClick()
+        rule.onNodeWithTag("editx_x").performClick()
         rule.onNodeWithTag("map_R3").performClick()
         rule.onNodeWithTag("labelField").performTextInput("DASH")
         rule.onNodeWithTag("shape_CIRCLE").performClick()

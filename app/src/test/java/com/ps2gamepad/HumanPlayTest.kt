@@ -88,10 +88,12 @@ class HumanPlayTest {
         }
     }
 
+    /** A very short screen: the panel (now only style, face buttons and gyro sensitivity) is taller than it. */
+    @Config(sdk = [34], qualifiers = "w640dp-h280dp-land")
     @Test fun settingsPanelScrollsWithARealSwipe() {
         rule.onNodeWithTag("menuButton").thumbTap() // 3.7.0: Settings is in the menu
         rule.onNodeWithTag("chip_Settings").thumbTap()
-        fun y() = rule.onNodeWithTag("set_stickSize", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        fun y() = rule.onNodeWithTag("set_gyroSens", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
         val before = y()
         rule.onNodeWithTag("controllerSettings").performTouchInput {
             down(Offset(centerX, bottom - 30f))
@@ -100,11 +102,14 @@ class HumanPlayTest {
         }
         rule.waitForIdle()
         val after = y()
-        assertTrue("the panel scrolled up: $before -> $after", after < before - 100f)
-        // and the switch that was down there now works with a real tap
-        val saverBefore = vm.profiles.value.batterySaver
-        rule.onNodeWithTag("set_saver").performScrollTo().thumbTap()
-        rule.runOnIdle { assertEquals(!saverBefore, vm.profiles.value.batterySaver) }
+        assertTrue("the panel scrolled up: $before -> $after", after < before - 50f)
+        // and the slider that was down there now works with a real tap on its middle
+        assertEquals(1f, vm.activeProfile.value.gyroAim.sensitivity)
+        rule.onNodeWithTag("set_gyroSens").performScrollTo().thumbTap()
+        rule.runOnIdle {
+            val s = vm.activeProfile.value.gyroAim.sensitivity
+            assertTrue("gyro sensitivity set by the tap: $s", s in 1.6f..2.7f)
+        }
     }
 
     @Test fun touchesOnTheOpenPanelNeverPressControlsBehindIt() {

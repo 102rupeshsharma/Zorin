@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.ps2gamepad.bluetooth.HidEvent
 import com.ps2gamepad.bluetooth.HidStateReducer
 import com.ps2gamepad.model.BluetoothState
@@ -122,11 +121,6 @@ class ScreenshotCapture {
             vm.register(); hid.emit(HidEvent.AppStatusChanged(true)); hid.emit(HidEvent.ConnectionChanged(host, HidStateReducer.STATE_CONNECTED))
         }
         rule.runOnIdle { vm.setEditMode(false) }
-        rule.onNodeWithTag("menuButton").performClick()
-        rule.onNodeWithTag("chip_Settings").performClick()
-        rule.onNodeWithTag("show_SQUARE").performScrollTo()
-        shoot("23_settings_buttons_on_screen")
-        rule.onNodeWithTag("chip_Close").performScrollTo().performClick()
         rule.runOnIdle { vm.setControlHidden(com.ps2gamepad.model.ControlId.L2, false); vm.setControlHidden(com.ps2gamepad.model.ControlId.R2, false); vm.saveLayout(emptyMap(), emptyList()) }
         // 3.11.0: own text and shapes, L2/R2 deleted
         rule.runOnIdle {

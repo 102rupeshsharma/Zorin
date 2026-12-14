@@ -5,7 +5,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.ps2gamepad.bluetooth.HidDescriptor
 import com.ps2gamepad.bluetooth.HidEvent
@@ -241,17 +240,24 @@ class DiagonalButtonsUiTest {
         return d
     }
 
-    @Test fun theSettingIsInTheSettingsPanel() {
+    @Test fun theSettingIsNoLongerInTheSettingsPanel() {
         rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Settings").performClick()
-        rule.onNodeWithTag("set_diagonals").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithTag("diagonalsHint").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("controllerSettings").assertIsDisplayed()
+        rule.onNodeWithTag("set_diagonals").assertDoesNotExist()
+        rule.onNodeWithTag("diagonalsHint").assertDoesNotExist()
+        rule.runOnIdle { assertTrue("the saved choice is kept", vm.profiles.value.diagonalButtons) }
     }
 
+    /** Stick buttons can no longer be added; one saved by an earlier version keeps its editor. */
     @Test fun ownButtonInTheEditorThenPressingSendsOnlyThatButton() {
+        rule.runOnIdle {
+            vm.saveLayout(emptyMap(), listOf(ExtraButton("d", ControllerButton.CROSS, 0.5f, 0.45f, stickDirection = StickDirection(Stick.LEFT, Hat.UP_LEFT))))
+        }
         rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Edit").performClick()
-        rule.onNodeWithTag("chip_+ Stick ↗").performClick() // left ↖ by default
+        rule.onNodeWithTag("chip_+ Stick ↗").assertDoesNotExist()
+        rule.onNodeWithTag("editx_d").performClick()
         rule.onNodeWithTag("dir_mode_button").performClick()
         rule.onNodeWithTag("chip_Save").performClick()
         rule.waitForIdle()

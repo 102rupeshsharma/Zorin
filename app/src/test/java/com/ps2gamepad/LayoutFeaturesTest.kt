@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.ps2gamepad.bluetooth.HidEvent
 import com.ps2gamepad.bluetooth.HidReportManager
@@ -188,18 +187,29 @@ class LayoutFeaturesUiTest {
         rule.onNodeWithTag("chip_Edit").performClick()
     }
 
-    @Test fun hideL2AndR2InSettingsThenShowThemAgain() {
-        rule.onNodeWithTag("btn_L2").assertExists()
+    @Test fun settingsNoLongerHaveButtonsOnScreen() {
         openSettings()
-        rule.onNodeWithTag("show_L2").performScrollTo().performClick()
-        rule.onNodeWithTag("show_R2").performScrollTo().performClick()
+        rule.onNodeWithTag("controllerSettings").assertIsDisplayed()
+        rule.onNodeWithText("Buttons on screen").assertDoesNotExist()
+        for (id in ControlId.editable) rule.onNodeWithTag("show_${id.name}").assertDoesNotExist()
+    }
+
+    /** Hiding and showing controls now lives in the editor only: Hide, then "+ name" in the Deleted row. */
+    @Test fun hideL2AndR2InTheEditorThenBringOneBack() {
+        rule.onNodeWithTag("btn_L2").assertExists()
+        openEditor()
+        for (id in listOf("L2", "R2")) {
+            rule.onNodeWithTag("edit_$id").performClick()
+            rule.onNodeWithTag("hide_control").performClick()
+        }
         rule.runOnIdle { assertEquals(setOf(ControlId.L2, ControlId.R2), vm.activeProfile.value.appearance.hidden) }
-        rule.onNodeWithTag("btn_L2").assertDoesNotExist()
+        rule.onNodeWithText("R2 hidden in this layout. Bring it back with + R2 below").assertIsDisplayed()
+        rule.onNodeWithTag("restore_L2").performClick()
+        rule.runOnIdle { assertEquals(setOf(ControlId.R2), vm.activeProfile.value.appearance.hidden) }
+        rule.onNodeWithTag("chip_Save").performClick()
+        rule.onNodeWithTag("btn_L2").assertExists()
         rule.onNodeWithTag("btn_R2").assertDoesNotExist()
         rule.onNodeWithTag("btn_L1").assertExists() // everything else stays
-        rule.onNodeWithTag("show_L2").performScrollTo().performClick()
-        rule.onNodeWithTag("btn_L2").assertExists()
-        rule.onNodeWithTag("btn_R2").assertDoesNotExist()
     }
 
     @Test fun whereAHiddenButtonWasNothingIsPressed() {
@@ -225,9 +235,14 @@ class LayoutFeaturesUiTest {
         rule.onNodeWithTag("btn_R2").assertDoesNotExist()
     }
 
-    @Test fun addARightStickDiagonalButtonAndPressIt() {
+    /** Stick buttons can no longer be added; one saved by an earlier version is still edited and played. */
+    @Test fun aStickButtonAddedEarlierIsSetToRightDownRightAndPressed() {
+        rule.runOnIdle {
+            vm.saveLayout(emptyMap(), listOf(ExtraButton("d", ControllerButton.CROSS, 0.5f, 0.45f, stickDirection = StickDirection(Stick.LEFT, Hat.UP_LEFT))))
+        }
         openEditor()
-        rule.onNodeWithTag("chip_+ Stick ↗").performClick()
+        rule.onNodeWithTag("chip_+ Stick ↗").assertDoesNotExist()
+        rule.onNodeWithTag("editx_d").performClick()
         rule.onNodeWithTag("stickDirEditor").assertIsDisplayed()
         rule.onNodeWithTag("dir_stick_RIGHT").performClick()
         rule.onNodeWithTag("dir_DOWN_RIGHT").performClick()

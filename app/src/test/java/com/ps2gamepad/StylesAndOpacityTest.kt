@@ -83,20 +83,44 @@ class ControllerSettingsUiTest {
         }
     }
 
-    @Test fun settingsPanelChangesOpacityAndSizeLive() {
+    /** The panel was cut down to three things: button style, face buttons and the gyro sensitivity slider. */
+    @Test fun settingsPanelOnlyOffersStyleFaceButtonsAndGyroSensitivity() {
         rule.onNodeWithTag("menuButton").performClick() // 3.7.0: Settings is in the menu
         rule.onNodeWithTag("chip_Settings").performClick()
         rule.onNodeWithTag("controllerSettings").assertIsDisplayed()
-        rule.onNodeWithTag("set_opacity").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
-        rule.onNodeWithTag("set_buttonSize").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1.2f) }
-        rule.onNodeWithTag("set_stickSize").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
+        for (st in com.ps2gamepad.model.ButtonStyle.entries) rule.onNodeWithTag("style_${st.name}").assertExists()
+        for (fl in com.ps2gamepad.model.FaceLabels.entries) rule.onNodeWithTag("faces_${fl.name}").assertExists()
+        rule.onNodeWithTag("set_gyroSens").assertExists()
+
+        val removedTags = listOf(
+            "show_L2", "show_CROSS", "set_diagonals", "diagonalsHint",
+            "set_gyroDz", "set_gyroVert", "set_gyroInvY", "set_gyroInvX",
+            "set_saver", "set_opacity", "set_buttonSize", "set_stickSize", "chip_Reset size & opacity",
+            "set_sens_LEFT", "set_sens_RIGHT", "chip_Reset joystick sensitivity",
+            "set_ghost", "haptic_OFF", "haptic_LIGHT", "set_clickSound", "set_turboHz",
+            "set_advanced", "advancedHint", "set_analogFeel", "set_rumble",
+            "set_tilt", "set_pcLink", "pcLinkStatus",
+        )
+        for (tag in removedTags) rule.onNodeWithTag(tag).assertDoesNotExist()
+        for (title in listOf("Buttons on screen", "Diagonal buttons for emulators", "Battery saver", "Joystick sensitivity", "Ghost mode", "Button feel")) {
+            rule.onNodeWithText(title).assertDoesNotExist()
+        }
+        rule.onNodeWithText("Game dead-zone fix", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun gyroSensitivitySliderStillChangesTheLayoutInUse() {
+        rule.onNodeWithTag("menuButton").performClick()
+        rule.onNodeWithTag("chip_Settings").performClick()
+        val deadZoneBefore = vm.activeProfile.value.gyroAim.gameDeadZone
+        rule.onNodeWithTag("set_gyroSens").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(2.5f) }
         rule.waitForIdle()
         rule.runOnIdle {
-            val a = vm.activeProfile.value.appearance
-            assertEquals(0.5f, a.buttonOpacity, 0.01f); assertEquals(1.2f, a.buttonScale, 0.01f); assertEquals(0.8f, a.stickScale, 0.01f)
+            val g = vm.activeProfile.value.gyroAim
+            assertEquals(2.5f, g.sensitivity, 0.01f)
+            assertEquals("the removed dead-zone fix keeps its value", deadZoneBefore, g.gameDeadZone)
         }
-        rule.onNodeWithTag("chip_Reset size & opacity").performScrollTo().performClick()
-        rule.runOnIdle { assertEquals(1f, vm.activeProfile.value.appearance.buttonOpacity) }
+        val back = ProfileCodec.decode(ProfileCodec.encode(vm.profiles.value)).active.gyroAim
+        assertEquals("saved", 2.5f, back.sensitivity, 0.01f)
     }
 
     @Test fun buttonStyleAndFaceLabelsAreChosenInSettingsAndSaved() {

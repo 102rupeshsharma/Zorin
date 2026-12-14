@@ -362,11 +362,15 @@ class MappingModeUiTest {
         assertEquals(16, codes.size)
     }
 
-    @Test fun withoutDiagonalButtonsItExplainsAndStaysOff() {
+    /** The diagonal buttons switch is gone from Settings, so Mapping is only offered where they are already on. */
+    @Test fun withoutDiagonalButtonsThereIsNoMappingTileAndItStaysOff() {
         start(diagonals = false)
-        toggleMapping()
+        rule.onNodeWithTag("menuButton").performClick()
+        rule.onNodeWithTag("chip_Settings").assertIsDisplayed() // the menu is open
+        rule.onNodeWithTag("chip_Mapping").assertDoesNotExist()
+        rule.onNodeWithTag("menuClose").performClick()
+        rule.runOnIdle { assertFalse("refused without the diagonal buttons", vm.setMappingMode(true)) }
         rule.runOnIdle { assertFalse(vm.mappingMode.value) }
-        rule.onNodeWithTag("mappingUnavailable").assertIsDisplayed()
         rule.onNodeWithTag("mappingBanner").assertDoesNotExist()
         val d = drag("stick_left", 225f)
         assertTrue("normal analog stick", d.x < 0 && d.y < 0)

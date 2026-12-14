@@ -509,6 +509,7 @@ class Features312UiTest {
     }
 
     @Test fun menuHasTheNewTilesAndStatsShow() {
+        rule.runOnIdle { vm.updatePcLink { it.copy(enabled = true) } } // as saved by an earlier version
         rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Stats").assertIsDisplayed()
         rule.onNodeWithTag("chip_Mouse").assertIsDisplayed()
@@ -517,7 +518,15 @@ class Features312UiTest {
         rule.onNodeWithTag("statsHud").assertIsDisplayed()
     }
 
+    /** The PC link switch is gone from Settings, so Mouse/Keys is only offered where the link is already on. */
+    @Test fun withoutThePcLinkThereIsNoMouseTile() {
+        rule.onNodeWithTag("menuButton").performClick()
+        rule.onNodeWithTag("chip_Stats").assertIsDisplayed()
+        rule.onNodeWithTag("chip_Mouse").assertDoesNotExist()
+    }
+
     @Test fun mouseAndKeyboardPanelOpensAndCloses() {
+        rule.runOnIdle { vm.updatePcLink { it.copy(enabled = true) } } // as saved by an earlier version
         rule.onNodeWithTag("menuButton").performClick()
         rule.onNodeWithTag("chip_Mouse").performClick()
         rule.onNodeWithTag("touchpadPanel").assertIsDisplayed()

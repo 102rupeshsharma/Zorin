@@ -75,26 +75,32 @@ class RealFingerSettingsTest {
     private fun scrollPos(): Float = rule.onNodeWithTag("controllerSettings").fetchSemanticsNode()
         .config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
 
-    @Test fun swipingScrollsThePanelAndLowerSettingsWork() {
+    private val gyroSens get() = vm.activeProfile.value.gyroAim.sensitivity
+
+    /** A very short screen: the panel (now only style, face buttons and gyro sensitivity) is taller than it. */
+    @Config(sdk = [34], qualifiers = "w640dp-h280dp-land")
+    @Test fun swipingScrollsThePanelAndTheSliderBelowWorks() {
         assertEquals(0f, scrollPos())
         rule.onNodeWithTag("controllerSettings").performTouchInput {
             down(Offset(centerX, bottom - 30f)); repeat(6) { moveBy(Offset(0f, -40f)) }; up()
         }
         rule.waitForIdle()
         assertTrue("a thumb swipe scrolled the panel: ${scrollPos()}", scrollPos() > 50f)
-        // (swiping itself is proven above; position the switch, then press it with a thumb)
-        rule.onNodeWithTag("set_saver").performScrollTo()
-        val saverBefore = vm.profiles.value.batterySaver
-        rule.onNodeWithTag("set_saver").thumbTap()
-        rule.runOnIdle { assertEquals("battery saver switch toggled", !saverBefore, vm.profiles.value.batterySaver) }
+        // (swiping itself is proven above; position the slider, then press its middle with a thumb)
+        rule.onNodeWithTag("set_gyroSens").performScrollTo()
+        assertEquals(1f, gyroSens)
+        rule.onNodeWithTag("set_gyroSens").thumbTap()
+        rule.runOnIdle { assertTrue("gyro sensitivity set by the tap: $gyroSens", gyroSens in 1.6f..2.7f) }
     }
 
     @Test fun draggingASliderChangesIt() {
-        rule.onNodeWithTag("set_opacity").performScrollTo()
-        rule.onNodeWithTag("set_opacity").performTouchInput {
+        rule.onNodeWithTag("set_gyroSens").performScrollTo()
+        assertEquals(1f, gyroSens)
+        rule.onNodeWithTag("set_gyroSens").performTouchInput {
             down(Offset(left + width * 0.9f, centerY)); moveBy(Offset(-width * 0.2f, 0f)); moveBy(Offset(-width * 0.2f, 0f)); up()
         }
-        rule.runOnIdle { assertTrue("opacity lowered: ${vm.activeProfile.value.appearance.buttonOpacity}", vm.activeProfile.value.appearance.buttonOpacity < 0.8f) }
+        // lands at 90 % of the slider, ends in the middle: (0.25..4) -> about 2.1
+        rule.runOnIdle { assertTrue("gyro sensitivity follows the thumb: $gyroSens", gyroSens in 1.6f..2.7f) }
     }
 
     @Test fun touchesOnThePanelStillNeverReachTheControlsBehindIt() {

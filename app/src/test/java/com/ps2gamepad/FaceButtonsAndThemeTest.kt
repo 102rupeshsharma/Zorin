@@ -13,6 +13,7 @@ import com.ps2gamepad.model.Appearance
 import com.ps2gamepad.model.BluetoothState
 import com.ps2gamepad.model.ControlId
 import com.ps2gamepad.model.ControllerButton
+import com.ps2gamepad.model.ExtraButton
 import com.ps2gamepad.model.DiagnosticLog
 import com.ps2gamepad.model.HostDevice
 import com.ps2gamepad.model.Placement
@@ -96,9 +97,11 @@ class FaceButtonsAndThemeUiTest {
     }
 
     @Test fun addedButtonCanBeDeletedWithTheRedX() {
+        // buttons can no longer be added: this one is as saved by an earlier version
+        rule.runOnIdle { vm.saveLayout(emptyMap(), listOf(ExtraButton("x", ControllerButton.CROSS, 0.5f, 0.55f))) }
         rule.onNodeWithTag("menuButton").performClick() // 3.7.0: Edit is in the menu
         rule.onNodeWithTag("chip_Edit").performClick()
-        rule.onNodeWithTag("chip_+ Button").performClick()
+        rule.onNodeWithTag("editx_x").performClick()
         rule.onNodeWithTag("extraDeleteX").performClick()
         rule.onNodeWithTag("chip_Save").performClick()
         rule.waitForIdle()

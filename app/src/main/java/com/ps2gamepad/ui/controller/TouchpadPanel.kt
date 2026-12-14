@@ -83,7 +83,7 @@ internal fun TouchpadPanel(vm: MainViewModel, link: LinkState, onClose: () -> Un
             Text("Mouse & keyboard", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(
                 if (link.connected) "PC: ${link.pcName ?: link.pcAddress ?: "ZorinBridge"}" + if (link.pingMs >= 0) " · ping ${link.pingMs} ms" else ""
-                else "Needs the PC link over Wi-Fi: ☰ → Settings → PC link over Wi-Fi (ZorinBridge open on the PC)",
+                else "Looking for ZorinBridge: open it on the PC (same Wi-Fi) and click Allow there",
                 color = if (link.connected) Palette.Good else Palette.Warn, fontSize = 11.sp, modifier = Modifier.weight(1f).testTag("touchpadStatus"),
             )
             PadChip("Speed ${"%.1f".format(speed)}×", "touchpad_speed") { speed = if (speed >= 3f) 0.8f else speed + 0.4f }

@@ -43,8 +43,8 @@ private val CardBottom = Color(0xFF161A28)
 
 /**
  * Shown every time the controller is opened: pick the loadout (per-game setup) to play with,
- * or create a new one (max 5). Each loadout keeps its own layout, sizes, opacity, style, stick
- * and combo buttons.
+ * or create a new one (max 5). Each loadout keeps its own layout, sizes, opacity, style and stick
+ * settings (and any buttons added by an earlier version).
  */
 @Composable
 fun LoadoutPickerScreen(vm: MainViewModel) {
@@ -57,7 +57,7 @@ fun LoadoutPickerScreen(vm: MainViewModel) {
         Text("${loadouts.size} / ${ProfileManager.MAX_LOADOUTS} loadouts", color = Palette.TextDim, fontSize = 13.sp, modifier = Modifier.testTag("loadoutCount"))
     }) {
         Text(
-            "Each loadout remembers its own button layout, sizes, opacity, button style, sticks and combo buttons. Changes you make while playing are saved to the loadout in use.",
+            "Each loadout remembers its own button layout, sizes, opacity, button style and sticks. Changes you make while playing are saved to the loadout in use.",
             color = Palette.TextDim, fontSize = 12.sp,
         )
         LazyVerticalGrid(

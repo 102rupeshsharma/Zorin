@@ -83,10 +83,22 @@ class ExtraButtonUiTest {
         }
     }
 
-    @Test fun addMapSaveAndPressAnExtraButton() {
+    @Test fun theEditorNoLongerOffersToAddButtons() {
+        rule.onNodeWithTag("menuButton").performClick()
+        rule.onNodeWithTag("chip_Edit").performClick()
+        rule.onNodeWithTag("chip_Save").assertIsDisplayed() // the editor is open
+        for (gone in listOf("chip_+ Button", "chip_+ Stick ↗", "chip_+ Combo")) rule.onNodeWithTag(gone).assertDoesNotExist()
+        rule.onNodeWithTag("chip_Save").performClick()
+        rule.waitForIdle()
+        assertTrue(vm.activeProfile.value.extraButtons.isEmpty())
+    }
+
+    /** A button added by an earlier version still loads, can be changed in the editor, and plays. */
+    @Test fun mapSaveAndPressAButtonAddedEarlier() {
+        rule.runOnIdle { vm.saveLayout(emptyMap(), listOf(ExtraButton("x1", ControllerButton.CROSS, 0.5f, 0.55f))) }
         rule.onNodeWithTag("menuButton").performClick() // 3.7.0: Edit is in the menu
         rule.onNodeWithTag("chip_Edit").performClick()
-        rule.onNodeWithTag("chip_+ Button").performClick()
+        rule.onNodeWithTag("editx_x1").performClick()
         rule.onNodeWithTag("extraEditor").assertIsDisplayed()
         rule.onNodeWithTag("map_R3").performClick()
         rule.onNodeWithTag("chip_Save").performClick()
