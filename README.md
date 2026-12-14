@@ -561,16 +561,20 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download ZORIN for Android (v3.14.2, 2.9 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.14.2)**
+### **[⬇️ Download ZORIN for Android (v3.15.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.15.0)**
 
 Tap the link **on your Android phone**, open the downloaded file and tap **Install**. The installer must say
-**ZORIN** (version 3.14.2); if it shows an older version or says PadLink, you opened an old download: delete the
-old `.apk` files in **Files → Download** and tap the link again.
+**ZORIN** (version 3.15.0); if it shows an older version or says PadLink, you opened an old download: delete the
+old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.14.2 updates in place: your loadouts stay.
 
 **Updating from 3.14.1 or earlier / PadLink?** Uninstall the older app first (this build is signed with a
 different key, so it cannot install over it). Your loadouts start fresh.
 
-SHA-256: `deb219db56d84b8ec89d6aeb10b751c213b40b0f48a2cf5a28ca9893c7af00b2`
+**New in 3.15.0:** the Settings box inside the controller now has only Button style, Face buttons and Gyro
+sensitivity, and the layout editor no longer adds buttons. This guide still describes the 3.14.2 settings in
+places; what was removed is listed in the [release notes](RELEASE_NOTES.md).
+
+SHA-256: `8626e30a61cfbc3e3deab68ee2b1d07bb147f6ee0f201a122dad27b79cad04fb`
 
 ### 💻 2. PC app: only for PC games and ports
 

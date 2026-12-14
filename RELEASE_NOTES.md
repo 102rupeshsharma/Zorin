@@ -1,5 +1,29 @@
 # Release notes
 
+## ZORIN 3.15.0 (versionCode 38), 2026-12-14: a simpler Settings box
+
+Installs over 3.14.2 (same signing key, still the debug key): loadouts and settings stay. Coming from 3.14.1 or
+earlier, or from PadLink: uninstall the older app first.
+
+- **Settings inside the controller (☰ → Settings) now has three things:** Button style, Face buttons and the Gyro
+  sensitivity slider, all visible at once.
+- **Removed from that box:** Buttons on screen, Diagonal buttons for emulators, Game dead-zone fix, gyro up/down speed
+  and invert, Battery saver, opacity / button size / joystick size, Joystick sensitivity, Ghost mode, Button feel
+  (vibration level, click sound, turbo speed), Analog L2/R2 + vibration, the tilt steering options and PC link over
+  Wi-Fi. Only the controls are gone: a phone that had one of these switched on keeps it as it was, and a new install
+  plays with the defaults (battery saver on; diagonal buttons, analog triggers and the Wi-Fi link off).
+- **Still changeable elsewhere:** size, opacity, stick sensitivity and vibration on/off on Home → Customize; Gyro and
+  Tilt on/off in the ☰ menu; hiding a control in Edit (Hide, then "+ name" under Deleted to bring it back).
+- **The layout editor no longer adds buttons:** "+ Button", "+ Stick" and "+ Combo" are gone. Buttons added with an
+  earlier version still load and play, and can be moved, changed or deleted.
+- **☰ menu:** Mapping and Mouse/Keys are only shown where the diagonal buttons / the PC link are already on (they
+  cannot work without them, and their switches are gone).
+- **Known limit:** on a new install the PC link over Wi-Fi (game rumble, mouse & keyboard, controller over Wi-Fi) and
+  the diagonal buttons / Mapping mode can no longer be switched on.
+- The README still describes the removed settings in places.
+- Tests: 528 unit tests (525 passed, 3 skipped; Bluetooth, Wi-Fi and sensors mocked). New:
+  SettingsCleanupRegressionTest (24). Not yet verified on real phone + PC hardware.
+
 ## ZORIN 3.14.2 (versionCode 37), 2026-12-13: pairing & HID connection sync fix
 
 Signed with the debug key (`uninstall` earlier ZORIN builds before installing).
