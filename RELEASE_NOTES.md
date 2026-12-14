@@ -20,7 +20,6 @@ earlier, or from PadLink: uninstall the older app first.
   cannot work without them, and their switches are gone).
 - **Known limit:** on a new install the PC link over Wi-Fi (game rumble, mouse & keyboard, controller over Wi-Fi) and
   the diagonal buttons / Mapping mode can no longer be switched on.
-- The README still describes the removed settings in places.
 - Tests: 528 unit tests (525 passed, 3 skipped; Bluetooth, Wi-Fi and sensors mocked). New:
   SettingsCleanupRegressionTest (24). Not yet verified on real phone + PC hardware.
 

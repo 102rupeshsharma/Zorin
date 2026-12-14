@@ -13,10 +13,6 @@ import com.ps2gamepad.model.HostDevice
 import com.ps2gamepad.model.Stick
 import com.ps2gamepad.model.ButtonStyle
 import com.ps2gamepad.model.FaceLabels
-import com.ps2gamepad.model.ExtraButton
-import com.ps2gamepad.model.ComboStep
-import com.ps2gamepad.model.ControllerButton
-import com.ps2gamepad.model.Hat
 import com.ps2gamepad.ui.App
 import com.ps2gamepad.ui.AppActions
 import com.ps2gamepad.ui.MainViewModel
@@ -98,30 +94,7 @@ class ScreenshotCapture {
         shoot("08b_settings_style_tiles")
         rule.onNodeWithTag("chip_Close").performClick()
         rule.runOnIdle { vm.resetAppearance() }
-        // 3.8.0: L2/R2 hidden + four diagonal buttons for the left stick
-        rule.runOnIdle {
-            vm.setControlHidden(com.ps2gamepad.model.ControlId.L2, true); vm.setControlHidden(com.ps2gamepad.model.ControlId.R2, true)
-            vm.saveLayout(emptyMap(), listOf(
-                ExtraButton("d1", ControllerButton.CROSS, 0.36f, 0.26f, 0.8f, stickDirection = com.ps2gamepad.model.StickDirection(Stick.LEFT, Hat.UP_LEFT)),
-                ExtraButton("d2", ControllerButton.CROSS, 0.44f, 0.26f, 0.8f, stickDirection = com.ps2gamepad.model.StickDirection(Stick.LEFT, Hat.UP_RIGHT)),
-                ExtraButton("d3", ControllerButton.CROSS, 0.56f, 0.26f, 0.8f, stickDirection = com.ps2gamepad.model.StickDirection(Stick.RIGHT, Hat.DOWN_LEFT)),
-                ExtraButton("d4", ControllerButton.CROSS, 0.64f, 0.26f, 0.8f, stickDirection = com.ps2gamepad.model.StickDirection(Stick.RIGHT, Hat.DOWN_RIGHT)),
-            ))
-        }
-        shoot("21_hidden_and_diagonals")
-        rule.runOnIdle { vm.setEditMode(true) }
-        rule.onNodeWithTag("editx_d1").performClick()
-        shoot("22_edit_stick_direction")
-        rule.onNodeWithTag("dir_mode_button").performClick() // 3.9.0: own button for emulator diagonal slots
-        rule.runOnIdle { vm.setDiagonalButtons(true) }
-        shoot("24_edit_diagonal_own_button")
-        rule.runOnIdle {
-            vm.setDiagonalButtons(false)
-            // switching the setting stops the gamepad; reconnect the mock so later pictures show "connected"
-            vm.register(); hid.emit(HidEvent.AppStatusChanged(true)); hid.emit(HidEvent.ConnectionChanged(host, HidStateReducer.STATE_CONNECTED))
-        }
-        rule.runOnIdle { vm.setEditMode(false) }
-        rule.runOnIdle { vm.setControlHidden(com.ps2gamepad.model.ControlId.L2, false); vm.setControlHidden(com.ps2gamepad.model.ControlId.R2, false); vm.saveLayout(emptyMap(), emptyList()) }
+        // 3.15.0: no pictures of stick direction / diagonal buttons or combos any more (they can no longer be added)
         // 3.11.0: own text and shapes, L2/R2 deleted
         rule.runOnIdle {
             vm.setControlHidden(com.ps2gamepad.model.ControlId.L2, true); vm.setControlHidden(com.ps2gamepad.model.ControlId.R2, true)
@@ -137,18 +110,7 @@ class ScreenshotCapture {
         rule.onNodeWithTag("edit_L1").performClick()
         shoot("26_edit_text_and_shape")
         rule.runOnIdle { vm.setEditMode(false); vm.resetAppearance() }
-        val combos = listOf(
-            ExtraButton("c1", ControllerButton.CROSS, 0.5f, 0.2f, steps = listOf(ComboStep(setOf(ControllerButton.L1, ControllerButton.R1)))),
-            ExtraButton("c2", ControllerButton.CROSS, 0.5f, 0.62f, steps = listOf(
-                ComboStep(hat = Hat.DOWN), ComboStep(hat = Hat.DOWN_RIGHT), ComboStep(setOf(ControllerButton.SQUARE), Hat.RIGHT),
-            )),
-        )
-        rule.runOnIdle { vm.saveLayout(emptyMap(), combos) }
-        shoot("19_controller_combos")
-        rule.runOnIdle { vm.setEditMode(true) }
-        rule.onNodeWithTag("editx_c2").performClick()
-        shoot("12_edit_combo")
-        rule.runOnIdle { vm.setEditMode(false); vm.saveLayout(emptyMap(), emptyList()); vm.navigate(Screen.DASHBOARD) }
+        rule.runOnIdle { vm.navigate(Screen.DASHBOARD) }
         shoot("10_dashboard")
         rule.runOnIdle { vm.navigate(Screen.CUSTOMIZE) }
         shoot("14_customize")
