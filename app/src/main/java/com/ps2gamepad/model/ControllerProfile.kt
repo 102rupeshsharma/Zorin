@@ -368,6 +368,12 @@ data class ProfileStore(
     val rumbleStrength: Float = 1f,
     /** 3.12.0: the PC link over Wi-Fi to ZorinBridge (off by default). */
     val pcLink: PcLinkSettings = PcLinkSettings(),
+    /**
+     * 3.16.0 "Motion sensor" (off by default, all layouts): the phone answers emulators on the same network with its
+     * gyroscope and accelerometer (DSU / cemuhook, see motion/DsuServer.kt). Games that read motion use it; for every
+     * other game nothing changes (buttons and sticks go over Bluetooth exactly as before).
+     */
+    val motionSensor: Boolean = false,
 ) {
     val active: ControllerProfile get() = profiles.firstOrNull { it.id == activeId } ?: profiles.first()
 }

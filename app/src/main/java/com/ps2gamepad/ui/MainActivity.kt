@@ -190,6 +190,7 @@ class MainActivity : ComponentActivity() {
                 pcLink = com.ps2gamepad.link.UdpPcLink(logger),
                 rumble = com.ps2gamepad.feedback.AndroidRumble(app),
                 pressFeedback = com.ps2gamepad.feedback.AndroidPressFeedback(app),
+                motionServer = com.ps2gamepad.motion.UdpDsuServer(logger),
                 batteryPercent = {
                     battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
                 },

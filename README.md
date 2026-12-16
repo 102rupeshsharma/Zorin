@@ -136,8 +136,9 @@ is saved to the loadout in use):
 | **Button style** | **Real** (3D), **Simple** (flat), **Outline** (rings only, uses the least battery) or **Glossy** (dark glossy console look) |
 | **Face buttons** | **PS4 / PS5** (△ ○ ✕ □ in colour), **Xbox** (Y B A X) or **Switch / 3DS** (X A B Y in white). Only the labels change: every position sends the same signal, so your emulator bindings stay |
 | **Gyro sensitivity** | How much the camera turns when you turn the phone (for **Gyro ON** in the ☰ menu) |
+| **Motion sensor** | The phone's motion for games that read motion (Wii U, Switch, 3DS, Wii emulators), all loadouts. See [Motion sensor](#-motion-sensor-motion-for-emulators) |
 
-Everything fits on one screen. Tap **Close** to go back to playing. Button size, stick size, opacity and stick
+Tap **Close** to go back to playing. Button size, stick size, opacity and stick
 sensitivity are on the start screen under **Customize** ([Step 6](#step-6-make-it-yours-optional)).
 
 ### Step 6: Make it yours (optional)
@@ -407,6 +408,8 @@ two analog sticks. Bind it once in the emulator's controller settings:
 - Check it first in Windows: press Win+R → `joy.cpl` → ZORIN → Properties, and press buttons.
 - Games that only accept Xbox (XInput) controllers don't see a generic controller. Add the game to
   **Steam** and turn on Steam Input for generic controllers, or use a tool such as x360ce.
+- Games that read the controller's **motion** (Cemu, Dolphin, Ryujinx, Citra...): turn on the
+  [Motion sensor](#-motion-sensor-motion-for-emulators).
 
 ## 🎯 Gyro aiming
 
@@ -430,6 +433,34 @@ Why this is better than the old gyro (1.3 to 2.x): the old one turned the phone'
 into a stick position, with a dead zone of a few degrees. On top of the game's own dead zone, small
 aiming corrections did nothing until you tilted a lot, and then the camera jumped. In the simulated
 play test, a 2° correction moved the camera 0° with the old method and 3.2° with the new one.
+
+## 🌀 Motion sensor (motion for emulators)
+
+Some games read the controller's own motion, for example aiming in **Breath of the Wild** and **The Wind Waker
+HD**, the tilt puzzles in Breath of the Wild's shrines, or Mario Kart 8 tilt steering (Wii U in Cemu), and many
+Switch, 3DS and Wii games. With the **Motion sensor** on, the emulator gets the phone's motion. Games that don't
+read motion see no difference, and the buttons and sticks still go over Bluetooth as before. Nothing is needed on
+the PC: no ZorinBridge, no driver, no firewall change.
+
+1. **Phone:** ☰ → **Settings** → **Motion sensor** ON. Below it the phone shows its address, for example
+   `192.168.1.23   port 26760`.
+2. **Emulator (once):** type that address and port in its DSU / Cemuhook motion settings.
+   - **Cemu:** **Options → Input settings** → **Controller 1** (Wii U GamePad) → **+** → API **DSUController**,
+     **IP** = the phone's address, **Port** 26760 → pick the controller that appears → **Add**. Then select the new
+     DSU entry → **Settings** → tick **Use motion** → **OK**. Keep your ZORIN controller in the list for the buttons.
+   - **Other emulators** (Dolphin, Ryujinx, Citra, yuzu forks): look for **DSU**, **Cemuhook** or **Alternate input
+     sources** in their controller settings and enter the same address and port.
+3. When the emulator is connected, the phone says **"Connected: the emulator gets the motion."** Hold the phone in
+   landscape with the screen towards you, like a Wii U GamePad.
+
+- The phone and the PC must be on the same Wi-Fi (or the PC on the phone's hotspot). Guest Wi-Fi networks often
+  block devices from reaching each other.
+- If the router gives the phone a new address, the phone shows it: type it in the emulator again. "Reserve IP" in
+  the router settings keeps it the same.
+- The sensors only run while the controller is open and an emulator is listening. The phone only answers emulators
+  that ask, sends only motion, on UDP port 26760, on your local network.
+- **Only aiming?** [Gyro](#-gyro-aiming) needs no emulator setup: it moves the right stick. The Motion sensor is for
+  games that need real motion, such as tilt puzzles.
 
 ## ✨ Turbo, toggle, tilt steering and stats
 
@@ -486,7 +517,9 @@ sends is used until you click **Allow**. The link uses UDP port 47820 on your lo
   with an earlier version (extra buttons, combos, stick direction buttons) keep working.
 - **Gyro aiming (right stick):** rotation speed to stick, game dead-zone fix, tiered smoothing (no
   lag on real turns), automatic drift learning, 200 Hz gyroscope, on/off in the ☰ menu.
-- **Settings inside the controller:** button style, face labels, gyro sensitivity.
+- **Motion sensor:** the phone's gyroscope and accelerometer for emulators that read motion (DSU / Cemuhook
+  protocol, UDP port 26760, local network only); buttons and sticks stay on Bluetooth.
+- **Settings inside the controller:** button style, face labels, gyro sensitivity, Motion sensor.
 - **Customize screen:** button and stick size, opacity of all controls or of each one, face-button
   spacing, labels, haptics.
 - **Analog settings per stick:** sensitivity, dead zone, max range, response curve, invert Y,
@@ -528,6 +561,8 @@ Source layout: `bluetooth/` (HID layer), `controller/` (input manager, stick mat
 - Since 3.15.0 these can no longer be switched on: **Diagonal buttons** / Mapping mode, **analog L2/R2 + game
   rumble**, and **PC link over Wi-Fi** (mouse & keyboard, controller over Wi-Fi). Phones that had them on in
   an earlier version keep them.
+- **Motion sensor:** the emulator has to be given the phone's address once (it cannot find the phone by
+  itself), and the phone and PC must share a network.
 - Only one app on the phone can be a HID device at a time.
 - Two players need two phones (one ZORIN per phone), up to 4 on one PC. A phone switched to another
   player after pairing must be paired again so Windows shows its new name.

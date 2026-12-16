@@ -804,8 +804,9 @@ private fun LiveOverlay(vm: MainViewModel, modifier: Modifier) {
 /**
  * Quick settings inside the controller: button style, face labels and gyro sensitivity. Changes apply live and are
  * saved to the loadout in use. The panel takes all touches, so nothing behind it is pressed.
+ * 3.16.0: plus the Motion sensor switch, which counts for all layouts.
  *
- * Only these three are offered here. The other saved options (diagonal buttons, battery saver, ghost mode, button
+ * Only these are offered here. The other saved options (diagonal buttons, battery saver, ghost mode, button
  * feel, analog triggers, tilt angles, PC link over Wi-Fi, the rest of the gyro options) have no control any more
  * and keep the value they were saved with; size, opacity and stick sensitivity are on the Customize screen.
  */
@@ -850,6 +851,50 @@ private fun ControllerSettingsPanel(vm: MainViewModel, profile: ControllerProfil
         }
         Text("Only the labels change: the buttons send the same signals.", color = neu.textDim, fontSize = 11.sp, lineHeight = HINT_LINE)
         SettingSlider("Gyro sensitivity", profile.gyroAim.sensitivity, 0.25f..4f, "set_gyroSens") { v -> vm.updateGyroAim { it.copy(sensitivity = v) } }
+        MotionSensorRow(vm)
+    }
+}
+
+/**
+ * 3.16.0 "Motion sensor" switch (all layouts). On: the phone answers emulators on the same network with its motion (DSU /
+ * cemuhook); the address shown here is typed once in the emulator. Nothing is needed on the PC, buttons stay on
+ * Bluetooth, and games that do not read motion see no change.
+ */
+@Composable
+private fun MotionSensorRow(vm: MainViewModel) {
+    val neu = LocalNeu.current
+    val store by vm.profiles.collectAsStateWithLifecycle()
+    val listeners by vm.motionListeners.collectAsStateWithLifecycle()
+    val error by vm.motionServerError.collectAsStateWithLifecycle()
+    val available = vm.gyroAvailable
+    val on = store.motionSensor && available
+    // the phone's address can change (Wi-Fi joined, hotspot started): looked up again every few seconds while on
+    var addresses by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(on) {
+        while (on) { addresses = vm.motionAddresses(); delay(3_000) }
+    }
+    val address = addresses.firstOrNull()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Motion sensor", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            val (hint, color) = when {
+                !available -> "This phone has no gyroscope." to neu.textDim
+                !on -> "Games that support motion get the phone's movement. Other games: no change. Buttons stay on Bluetooth." to neu.textDim
+                error != null -> "Cannot start: $error." to Palette.Warn
+                address == null -> "Connect the phone to the same Wi-Fi as the PC." to Palette.Warn
+                listeners > 0 -> "Connected: the emulator gets the motion." to Palette.Good
+                else -> "Type this once in the emulator's DSU / Cemuhook settings:" to neu.textDim
+            }
+            Text(hint, color = color, fontSize = 11.sp, lineHeight = HINT_LINE, modifier = Modifier.testTag("motionHint"))
+            if (on && error == null && address != null) Text(
+                "$address   port ${vm.motionPort}", color = neu.text, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace, modifier = Modifier.testTag("motionAddress"),
+            )
+        }
+        androidx.compose.material3.Switch(
+            checked = on, enabled = available, onCheckedChange = { vm.setMotionSensor(it) },
+            modifier = Modifier.padding(start = 8.dp).testTag("set_motion"),
+        )
     }
 }
 

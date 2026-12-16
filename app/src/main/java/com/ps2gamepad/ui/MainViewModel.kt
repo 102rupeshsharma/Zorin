@@ -75,6 +75,8 @@ class MainViewModel(
     private val rumble: com.ps2gamepad.feedback.Rumble? = null,
     /** 3.12.0: stronger press vibration and click sound (null = only the phone's own key click). */
     val pressFeedback: com.ps2gamepad.feedback.PressFeedback? = null,
+    /** 3.16.0: the phone's motion for emulators, "Motion sensor" (null in tests that do not need it). */
+    private val motionServer: com.ps2gamepad.motion.MotionServer? = null,
 ) : ViewModel() {
 
     private val uptime = uptimeMs
@@ -249,6 +251,8 @@ class MainViewModel(
         val want = aim.enabled && canRun
         // 3.12.0: tilt steering shares the same sensors (one listener for both)
         val wantTilt = tilt.enabled && canRun
+        // 3.16.0: so does the Motion sensor, while an emulator listens (nobody to send to otherwise)
+        val wantPass = settings.store.value.motionSensor && canRun && motionServer != null && motionListeners.value > 0
         val engine = gyroAim
         if (want && engine == null) {
             val e = com.ps2gamepad.motion.GyroAimEngine().also { it.settings = aim }
@@ -261,7 +265,7 @@ class MainViewModel(
                 log.add("Gyro aim: sensors not available")
             }
         } else if (!want && engine != null) {
-            if (!wantTilt) stopSensors(source)
+            if (!wantTilt && !wantPass) stopSensors(source)
             // Under motionLock: a sample already in flight on the sensor thread can no longer write
             // its value AFTER this centring (that left the right stick stuck off-centre with gyro off).
             synchronized(motionLock) {
@@ -278,13 +282,57 @@ class MainViewModel(
             if (startSensors(source)) log.add("Tilt steering started")
             else { tiltEngine = null; log.add("Tilt steering: sensors not available") }
         } else if (!wantTilt && steer != null) {
-            if (gyroAim == null) stopSensors(source)
+            if (gyroAim == null && !wantPass) stopSensors(source)
             synchronized(motionLock) {
                 tiltEngine = null
                 input.setTiltStick(com.ps2gamepad.controller.StickVector.ZERO)
             }
         }
         tiltEngine?.settings = tilt
+
+        // 3.16.0: Motion sensor. Only sends motion: never touches a stick or a button.
+        val pass = motionOut
+        if (wantPass && pass == null) {
+            motionOut = com.ps2gamepad.motion.DsuMotionConverter()
+            if (startSensors(source)) log.add("Motion sensor: an emulator is listening, sending motion")
+            else { motionOut = null; log.add("Motion sensor: sensors not available") }
+        } else if (!wantPass && pass != null) {
+            motionOut = null
+            if (gyroAim == null && tiltEngine == null) stopSensors(source)
+        }
+    }
+
+    // ------------------------------------------------------------------ 3.16.0: Motion sensor (motion for emulators)
+
+    /** The Motion sensor's converter while it runs (phone motion → emulators). */
+    @Volatile private var motionOut: com.ps2gamepad.motion.DsuMotionConverter? = null
+
+    /** Emulators that want this phone's motion right now. */
+    val motionListeners: StateFlow<Int> = motionServer?.listeners ?: MutableStateFlow(0)
+    /** Why the Motion sensor could not start (null = fine). */
+    val motionServerError: StateFlow<String?> = motionServer?.error ?: MutableStateFlow(null)
+    /** The port to type in the emulator, next to [motionAddresses]. */
+    val motionPort: Int get() = motionServer?.port ?: com.ps2gamepad.motion.DsuProtocol.PORT
+    /** This phone's address(es) to type in the emulator (empty = not on a network the PC can share). */
+    fun motionAddresses(): List<String> = motionServer?.addresses() ?: emptyList()
+
+    /**
+     * 3.16.0 "Motion sensor" on/off (all layouts). On: the phone answers emulators on the same network (DSU / cemuhook,
+     * the phone's address typed once in the emulator) with its motion. Games that read motion use it; all other games see
+     * no difference, because buttons and sticks still go over Bluetooth exactly as before. Nothing is needed on the PC.
+     */
+    fun setMotionSensor(on: Boolean) {
+        if (profiles.value.motionSensor == on) return
+        settings.update { it.copy(motionSensor = on) }
+        log.add("Motion sensor: " + if (on) "on" else "off")
+        refreshMotionServer()
+        refreshMotion()
+    }
+
+    /** The server is open while the Motion sensor is on and the app is visible (so an emulator can find the phone). */
+    private fun refreshMotionServer() {
+        val server = motionServer ?: return
+        if (profiles.value.motionSensor && inForeground && gyroAvailable) server.start() else server.stop()
     }
 
     /** 3.12.0: tilt steering engine while it runs (left stick from the phone's tilt). */
@@ -319,6 +367,8 @@ class MainViewModel(
                 if (t === tiltEngine) input.setTiltStick(v)
             }
         }
+        // 3.16.0: Motion sensor (the converter is only used on this thread)
+        motionOut?.onSample(sample)?.let { motionServer?.send(it) }
     }
 
     /** 3.12.0: tilt steering on/off for the loadout in use. */
@@ -962,6 +1012,11 @@ class MainViewModel(
         // the saved PC link setting is applied once it is loaded
         viewModelScope.launch { settings.store.map { it.pcLink }.distinctUntilChanged().collect { refreshLink() } }
         viewModelScope.launch { linkState.collect(::onLinkState) }
+        // 3.16.0: the saved Motion sensor setting is applied once it is loaded; the sensors run while an emulator listens
+        viewModelScope.launch {
+            settings.store.map { it.motionSensor }.distinctUntilChanged().collect { refreshMotionServer(); refreshMotion() }
+        }
+        viewModelScope.launch { motionListeners.collect { refreshMotion() } }
     }
 
     private fun onLinkState(s: com.ps2gamepad.link.LinkState) {
@@ -1001,6 +1056,7 @@ class MainViewModel(
         inForeground = true
         refreshMotion()
         refreshLink()
+        refreshMotionServer()
         refreshBondedHosts()
         if (wantRegistered && hidState.value.registration == RegistrationState.NotRegistered) {
             log.add("Back in foreground: HID registration was dropped by the system, registering again")
@@ -1017,6 +1073,7 @@ class MainViewModel(
         releasePcKeys()
         rumble?.stop()
         refreshLink()
+        refreshMotionServer()
     }
 
     /** Activity paused / lost window focus: never leave buttons held on the host. */
@@ -1447,6 +1504,8 @@ class MainViewModel(
         motionSource?.stop()
         gyroAim = null
         tiltEngine = null
+        motionOut = null
+        motionServer?.close()
         rumble?.stop()
         pcLink?.close()
         reconnectJob?.cancel()
