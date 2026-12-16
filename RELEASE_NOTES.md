@@ -1,5 +1,24 @@
 # Release notes
 
+## ZORIN 3.16.0 (versionCode 39), 2026-12-16: Motion sensor for emulators
+
+Installs over 3.14.2 and 3.15.0 (same signing key, still the debug key): loadouts and settings stay. Coming from
+3.14.1 or earlier, or from PadLink: uninstall the older app first.
+
+- **New: Motion sensor** (☰ → Settings, off by default, all loadouts). Games that read the controller's motion get
+  the phone's movement: aiming in Breath of the Wild and The Wind Waker HD, Breath of the Wild's tilt shrines,
+  Mario Kart 8 tilt steering (Cemu), and Switch, 3DS and Wii games in Ryujinx, Citra, Dolphin and the yuzu forks.
+- **Nothing to install on the PC:** the phone answers the emulator itself (DSU / Cemuhook protocol, UDP port 26760,
+  local network only). The emulator is given the phone's address once; the switch shows the address and says
+  "Connected" once an emulator listens. Cemu steps are in the README.
+- **Nothing else changes:** only motion is sent. Buttons and sticks still go over Bluetooth exactly as before, so
+  games that don't read motion see no difference. Gyro aim and tilt steering work as before.
+- **Battery:** the sensors only run while the controller is open and an emulator is listening.
+- **Needs:** the phone and the PC on the same Wi-Fi (or the PC on the phone's hotspot).
+- Tests: 561 unit tests (558 passed, 3 skipped; Bluetooth and sensors mocked, the motion server tested on a real
+  UDP socket). New: MotionSensorTest (33). Not yet verified with a real phone and emulator: if a motion direction
+  is reversed in a game, please report which one.
+
 ## ZORIN 3.15.0 (versionCode 38), 2026-12-14: a simpler Settings box
 
 Installs over 3.14.2 (same signing key, still the debug key): loadouts and settings stay. Coming from 3.14.1 or

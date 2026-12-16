@@ -386,9 +386,9 @@ button. ZorinBridge 1.3.0 and newer turns a diagonal button into a real stick di
 
 ---
 
-**Version 3.15.0** (phone) and **ZorinBridge 1.4.0** (PC). Phone: 528 automated tests (525 passed,
+**Version 3.16.0** (phone) and **ZorinBridge 1.4.0** (PC). Phone: 561 automated tests (558 passed,
 3 skipped). PC: 116 automated tests (all passed). Bluetooth, Wi-Fi and the motion sensors are mocked in
-these tests; versions 3.12.0 to 3.15.0 have not yet been tried on a real phone and PC.
+these tests; versions 3.12.0 to 3.16.0 have not yet been tried on a real phone and PC.
 - Confirmed on real hardware by the developer (POCO F6 + Windows 11): registration, pairing,
   Windows game controller test (`joy.cpl`), PCSX2 with manual binding.
 - ZorinBridge on the developer's PC with the real driver and the phone: Xbox mode on/off, and two Xbox
@@ -573,20 +573,21 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download ZORIN for Android (v3.15.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.15.0)**
+### **[⬇️ Download ZORIN for Android (v3.16.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.16.0)**
 
 Tap the link **on your Android phone**, open the downloaded file and tap **Install**. The installer must say
-**ZORIN** (version 3.15.0); if it shows an older version or says PadLink, you opened an old download: delete the
-old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.14.2 updates in place: your loadouts stay.
+**ZORIN** (version 3.16.0); if it shows an older version or says PadLink, you opened an old download: delete the
+old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.14.2 and 3.15.0 update in place: your
+loadouts stay.
 
 **Updating from 3.14.1 or earlier / PadLink?** Uninstall the older app first (this build is signed with a
 different key, so it cannot install over it). Your loadouts start fresh.
 
-**New in 3.15.0:** the Settings box inside the controller now has only Button style, Face buttons and Gyro
-sensitivity, and the layout editor no longer adds buttons. Everything that was removed is listed in the
-[release notes](RELEASE_NOTES.md).
+**New in 3.16.0:** the **Motion sensor** (☰ → Settings): games that read motion, such as Breath of the Wild's
+tilt puzzles in Cemu, get the phone's movement. No PC app needed; the emulator is given the phone's address once
+([how](#-motion-sensor-motion-for-emulators)). Details in the [release notes](RELEASE_NOTES.md).
 
-SHA-256: `8626e30a61cfbc3e3deab68ee2b1d07bb147f6ee0f201a122dad27b79cad04fb`
+SHA-256: `b91e3889607d2540f4335a26cfd7739589b1ec0623c3697bb6b55f64160050f0`
 
 ### 💻 2. PC app: only for PC games and ports
 
