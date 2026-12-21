@@ -136,6 +136,7 @@ is saved to the loadout in use):
 | **Button style** | **Real** (3D), **Simple** (flat), **Outline** (rings only, uses the least battery) or **Glossy** (dark glossy console look) |
 | **Face buttons** | **PS4 / PS5** (△ ○ ✕ □ in colour), **Xbox** (Y B A X) or **Switch / 3DS** (X A B Y in white). Only the labels change: every position sends the same signal, so your emulator bindings stay |
 | **Gyro sensitivity** | How much the camera turns when you turn the phone (for **Gyro ON** in the ☰ menu) |
+| **Invert gyro up/down** | Tilting the top edge towards you looks down instead of up; left/right stays the same. Only gyro aim; the touch sticks don't change |
 | **Motion sensor** | The phone's motion for games that read motion (Wii U, Switch, 3DS, Wii emulators), all loadouts. See [Motion sensor](#-motion-sensor-motion-for-emulators) |
 
 Tap **Close** to go back to playing. Button size, stick size, opacity and stick
@@ -357,7 +358,7 @@ button. ZorinBridge 1.3.0 and newer turns a diagonal button into a real stick di
 | **Search finds nothing** | Allow **Nearby devices** when asked. On Android 9-11 also turn on **Location** (Android needs it for Bluetooth search). Keep the laptop's **Add device** window open while searching. |
 | **Connect says "Waiting for the laptop…" for a long time** | Turn Bluetooth on on the laptop. If the laptop was never paired, add **ZORIN** on the laptop (Step 2). After 20 seconds the button comes back so you can try again. |
 | **Gyro: small aim does nothing** | Raise **Gyro sensitivity** (☰ → Settings), or turn the phone a little faster. |
-| **Gyro: up/down is the wrong way** | Use the game's own invert-look setting (ZORIN has no invert switch since 3.15.0). |
+| **Gyro: up/down is the wrong way** | Turn on **Invert gyro up/down** (☰ → Settings), or use the game's own invert-look setting. |
 | **Phone gets warm / battery drains** | Lower the phone's brightness and use **Outline** buttons. Battery saver is on by default. |
 | **Old name "PS2 Gamepad" on the laptop** | Remove the device on the laptop and pair again (Step 2). |
 
@@ -423,6 +424,7 @@ Tap **☰** on top of the controller, then **Gyro OFF** to turn it **ON** (blue)
 - The right touch stick still works. While your thumb is on it, it wins; when you lift your thumb,
   the gyro takes over again.
 - **Gyro sensitivity** (☰ → Settings): higher means less phone movement for the same camera turn.
+- **Invert gyro up/down** (☰ → Settings): for players who aim "inverted". Left/right is not changed.
 - Most games ignore very small stick movements, so ZORIN starts every real phone movement just past that
   point: slow, small aiming still moves the camera.
 - The phone learns its own gyroscope drift by itself whenever you hold it still for a moment.
@@ -519,7 +521,7 @@ sends is used until you click **Allow**. The link uses UDP port 47820 on your lo
   lag on real turns), automatic drift learning, 200 Hz gyroscope, on/off in the ☰ menu.
 - **Motion sensor:** the phone's gyroscope and accelerometer for emulators that read motion (DSU / Cemuhook
   protocol, UDP port 26760, local network only); buttons and sticks stay on Bluetooth.
-- **Settings inside the controller:** button style, face labels, gyro sensitivity, Motion sensor.
+- **Settings inside the controller:** button style, face labels, gyro sensitivity, invert gyro up/down, Motion sensor.
 - **Customize screen:** button and stick size, opacity of all controls or of each one, face-button
   spacing, labels, haptics.
 - **Analog settings per stick:** sensitivity, dead zone, max range, response curve, invert Y,

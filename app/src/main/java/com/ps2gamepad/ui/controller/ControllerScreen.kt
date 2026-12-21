@@ -804,7 +804,7 @@ private fun LiveOverlay(vm: MainViewModel, modifier: Modifier) {
 /**
  * Quick settings inside the controller: button style, face labels and gyro sensitivity. Changes apply live and are
  * saved to the loadout in use. The panel takes all touches, so nothing behind it is pressed.
- * 3.16.0: plus the Motion sensor switch, which counts for all layouts.
+ * 3.16.0: plus the Motion sensor switch, which counts for all layouts. 3.17.0: plus Invert gyro up/down (this layout).
  *
  * Only these are offered here. The other saved options (diagonal buttons, battery saver, ghost mode, button
  * feel, analog triggers, tilt angles, PC link over Wi-Fi, the rest of the gyro options) have no control any more
@@ -851,7 +851,31 @@ private fun ControllerSettingsPanel(vm: MainViewModel, profile: ControllerProfil
         }
         Text("Only the labels change: the buttons send the same signals.", color = neu.textDim, fontSize = 11.sp, lineHeight = HINT_LINE)
         SettingSlider("Gyro sensitivity", profile.gyroAim.sensitivity, 0.25f..4f, "set_gyroSens") { v -> vm.updateGyroAim { it.copy(sensitivity = v) } }
+        GyroInvertRow(vm, profile)
         MotionSensorRow(vm)
+    }
+}
+
+/**
+ * 3.17.0 "Invert gyro up/down" switch, saved to this layout like the rest of the gyro: tilting the top edge towards you
+ * looks down instead of up. Left/right stays the same. Only gyro aim on the right stick changes: the touch sticks and the
+ * Motion sensor are not affected. (The saved value existed before; its switch was removed in 3.15.0.)
+ */
+@Composable
+private fun GyroInvertRow(vm: MainViewModel, profile: ControllerProfile) {
+    val neu = LocalNeu.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Invert gyro up/down", color = neu.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Tilting the top edge towards you looks down instead of up. Left/right stays the same.",
+                color = neu.textDim, fontSize = 11.sp, lineHeight = HINT_LINE,
+            )
+        }
+        androidx.compose.material3.Switch(
+            checked = profile.gyroAim.invertY, onCheckedChange = { v -> vm.updateGyroAim { it.copy(invertY = v) } },
+            modifier = Modifier.padding(start = 8.dp).testTag("set_gyroInvertY"),
+        )
     }
 }
 
