@@ -1,5 +1,18 @@
 # Release notes
 
+## ZORIN 3.17.0 (versionCode 40), 2026-12-21: Invert gyro up/down
+
+Installs over 3.14.2 to 3.16.0 (same signing key, still the debug key): loadouts and settings stay. Coming from
+3.14.1 or earlier, or from PadLink: uninstall the older app first.
+
+- **New: Invert gyro up/down** (☰ → Settings, under Gyro sensitivity). On: tilting the phone's top edge towards you
+  looks down instead of up; left/right stays the same. Off by default, saved per loadout like the rest of the gyro,
+  and it applies at once while playing.
+- **Nothing else changes:** only gyro aim on the right stick is inverted. The touch sticks and the Motion sensor
+  (motion for emulators) are not affected. A phone that had gyro invert on before 3.15.0 now shows the switch on.
+- Tests: 567 unit tests (564 passed, 3 skipped; Bluetooth and sensors mocked). New: GyroInvertUiTest (6). Not yet
+  verified on a real phone.
+
 ## ZORIN 3.16.0 (versionCode 39), 2026-12-16: Motion sensor for emulators
 
 Installs over 3.14.2 and 3.15.0 (same signing key, still the debug key): loadouts and settings stay. Coming from
