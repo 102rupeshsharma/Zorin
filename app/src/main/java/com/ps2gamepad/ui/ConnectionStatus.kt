@@ -25,7 +25,7 @@ import com.ps2gamepad.model.RegistrationState
 object Palette {
     val Background = Color.Black // pure black everywhere: AMOLED pixels off
     val Surface = Color(0xFF1B1D22)
-    val SurfaceHigh = Color(0xFF262931)
+    val SurfaceHigh = Color(0xFF262931) 
     val Text = Color(0xFFE6E7EB)
     val TextDim = Color(0xFF9DA1AB)
     val Good = Color(0xFF3FBF6F)
