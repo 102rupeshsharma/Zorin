@@ -1,5 +1,21 @@
 # Release notes
 
+## ZORIN 3.19.0 (versionCode 42), 2026-12-22: a cross D-pad, and a short README
+
+Installs over 3.14.2 to 3.18.0 (same signing key, still the debug key): loadouts and settings stay. Coming from
+3.14.1 or earlier, or from PadLink: uninstall the older app first.
+
+- **The D-pad is one cross like a real D-pad:** a triangle arrow in each arm and a dimple in the middle, in every
+  button style (Real, Simple, Outline, Glossy).
+- **Click effect on each arm:** only the pressed arm (two for a diagonal) shows the style's pressed look: darker and
+  sunk (Real, Glossy) or highlighted with a white edge (Simple, Outline).
+- **It works exactly as before:** the touch area is still the whole D-pad square with the same directions and
+  diagonals; the dimple is the spot that presses nothing. Nothing else on the screen changed (all screens compared
+  pixel by pixel with 3.18.0).
+- **README:** now a short setup guide (about 100 lines); the download links are unchanged.
+- Tests: 575 unit tests (572 passed, 3 skipped; Bluetooth mocked). DpadLookTest rewritten (8). Not yet verified on a
+  real phone.
+
 ## ZORIN 3.18.0 (versionCode 41), 2026-12-22: a cleaner D-pad
 
 Installs over 3.14.2 to 3.17.0 (same signing key, still the debug key): loadouts and settings stay. Coming from

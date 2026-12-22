@@ -74,22 +74,23 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download ZORIN for Android (v3.18.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.18.0)**
+### **[⬇️ Download ZORIN for Android (v3.19.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.19.0)**
 
 Tap the link **on your Android phone**, open the downloaded file and tap **Install**. The installer must say
-**ZORIN** (version 3.18.0); if it shows an older version or says PadLink, you opened an old download: delete the
-old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.14.2 to 3.17.0 update in place: your
+**ZORIN** (version 3.19.0); if it shows an older version or says PadLink, you opened an old download: delete the
+old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.14.2 to 3.18.0 update in place: your
 loadouts stay.
 
 **Updating from 3.14.1 or earlier / PadLink?** Uninstall the older app first (this build is signed with a
 different key, so it cannot install over it). Your loadouts start fresh.
 
-**New in 3.18.0:** a cleaner D-pad: the round plate behind it is gone and its four buttons are bigger (it works
-exactly as before). **Since 3.17.0:** **Invert gyro up/down** (☰ → Settings). **Since 3.16.0:** the **Motion
-sensor**: games that read motion, such as Breath of the Wild's tilt puzzles in Cemu, get the phone's movement, with
-no PC app ([how](#-motion-sensor-motion-for-emulators)). Details in the [release notes](RELEASE_NOTES.md).
+**New in 3.19.0:** the D-pad is one cross like a real D-pad, in every button style, and each arm shows when it is
+pressed (it works exactly as before). **Since 3.17.0:** **Invert gyro up/down** (☰ → Settings). **Since 3.16.0:**
+the **Motion sensor**: games that read motion, such as Breath of the Wild's tilt puzzles in Cemu, get the phone's
+movement, with no PC app ([how](#-motion-sensor-motion-for-emulators)). Details in the
+[release notes](RELEASE_NOTES.md).
 
-SHA-256: `cb46515970656c3707c88e0bc0630bf6f06d7a7c6c8561f9ad1e6c0f663110c5`
+SHA-256: `6dcc06948a9a589fd9243cf84c7e15ad8341c43b96198f7eeb6e07b713dc8c35`
 
 ### 💻 2. PC app: only for PC games and ports
 
