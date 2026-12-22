@@ -256,6 +256,8 @@ fun DigitalButton(
 /**
  * D-pad as one control: the direction comes from the finger position relative to the centre,
  * so sliding between arrows and diagonals works. Several fingers are combined.
+ * 3.18.0: drawn as the four buttons only (no round base plate or ring behind them), each as big as its place
+ * allows ([DpadGeometry]). The touch area is unchanged: the whole square, as before.
  */
 @Composable
 fun DpadControl(input: ControllerInputManager, resetKey: Int, modifier: Modifier = Modifier) {
@@ -284,11 +286,9 @@ fun DpadControl(input: ControllerInputManager, resetKey: Int, modifier: Modifier
         val s = size.minDimension
         val c = center
         val depth = (s * 0.03f).coerceIn(2f, 8f)
-        // base plate (outline style: just a faint ring, nothing else lit)
-        if (buttonStyle != ButtonStyle.OUTLINE) drawCircle(neu.key.copy(alpha = 0.55f), radius = s * 0.48f, center = c)
-        drawCircle(neu.ring.copy(alpha = 0.35f), radius = s * 0.48f, center = c, style = Stroke(depth * 0.5f))
-        val off = s * 0.29f
-        val r = s * 0.155f
+        // 3.18.0: no base plate or ring any more, only the four buttons, bigger
+        val off = s * DpadGeometry.OFFSET
+        val r = s * DpadGeometry.RADIUS
         fun dir(dx: Float, dy: Float, angleDeg: Float, active: Boolean) {
             val bc = Offset(c.x + dx * off, c.y + dy * off)
             neuPath(circlePath(bc, r), neu, active, depth, style = buttonStyle)
@@ -304,6 +304,19 @@ fun DpadControl(input: ControllerInputManager, resetKey: Int, modifier: Modifier
         dir(0f, 1f, 180f, h == Hat.DOWN || h == Hat.DOWN_LEFT || h == Hat.DOWN_RIGHT)
         dir(-1f, 0f, 270f, h == Hat.LEFT || h == Hat.UP_LEFT || h == Hat.DOWN_LEFT)
     }
+}
+
+/**
+ * 3.18.0: where the D-pad's four round buttons are drawn, as fractions of the D-pad's size. The centres are where they
+ * always were; the buttons fill their place: neighbours keep a small gap and nothing reaches past where the old base
+ * ring was (0.48). Every point of a button lies outside the touch dead zone and presses that button's direction
+ * (StickMath.dpadFromOffset; at its sides, next to a neighbour, together with that neighbour's direction, as before).
+ */
+internal object DpadGeometry {
+    /** Distance of each button's centre from the middle (unchanged). */
+    const val OFFSET = 0.29f
+    /** Button radius (was 0.155 with the base plate). */
+    const val RADIUS = 0.19f
 }
 
 /** Geometry of the face-button diamond for a given spacing (fractions of the cluster size). */
