@@ -387,9 +387,9 @@ button. ZorinBridge 1.3.0 and newer turns a diagonal button into a real stick di
 
 ---
 
-**Version 3.17.0** (phone) and **ZorinBridge 1.4.0** (PC). Phone: 567 automated tests (564 passed,
+**Version 3.18.0** (phone) and **ZorinBridge 1.4.0** (PC). Phone: 575 automated tests (572 passed,
 3 skipped). PC: 116 automated tests (all passed). Bluetooth, Wi-Fi and the motion sensors are mocked in
-these tests; versions 3.12.0 to 3.17.0 have not yet been tried on a real phone and PC.
+these tests; versions 3.12.0 to 3.18.0 have not yet been tried on a real phone and PC.
 - Confirmed on real hardware by the developer (POCO F6 + Windows 11): registration, pairing,
   Windows game controller test (`joy.cpl`), PCSX2 with manual binding.
 - ZorinBridge on the developer's PC with the real driver and the phone: Xbox mode on/off, and two Xbox
@@ -575,22 +575,22 @@ There are **two apps**. Download the phone app on your **phone** and the PC app 
 
 ### 📱 1. Phone app: needed by everyone
 
-### **[⬇️ Download ZORIN for Android (v3.17.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.17.0)**
+### **[⬇️ Download ZORIN for Android (v3.18.0, 2.8 MB)](https://raw.githubusercontent.com/102rupeshsharma/Zorin/main/download/ZORIN.apk?v=3.18.0)**
 
 Tap the link **on your Android phone**, open the downloaded file and tap **Install**. The installer must say
-**ZORIN** (version 3.17.0); if it shows an older version or says PadLink, you opened an old download: delete the
-old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.14.2 to 3.16.0 update in place: your
+**ZORIN** (version 3.18.0); if it shows an older version or says PadLink, you opened an old download: delete the
+old `.apk` files in **Files → Download** and tap the link again. ZORIN 3.14.2 to 3.17.0 update in place: your
 loadouts stay.
 
 **Updating from 3.14.1 or earlier / PadLink?** Uninstall the older app first (this build is signed with a
 different key, so it cannot install over it). Your loadouts start fresh.
 
-**New in 3.17.0:** **Invert gyro up/down** (☰ → Settings) for players who aim inverted; left/right stays the
-same. **Since 3.16.0:** the **Motion sensor**: games that read motion, such as Breath of the Wild's tilt puzzles in
-Cemu, get the phone's movement, with no PC app ([how](#-motion-sensor-motion-for-emulators)). Details in the
-[release notes](RELEASE_NOTES.md).
+**New in 3.18.0:** a cleaner D-pad: the round plate behind it is gone and its four buttons are bigger (it works
+exactly as before). **Since 3.17.0:** **Invert gyro up/down** (☰ → Settings). **Since 3.16.0:** the **Motion
+sensor**: games that read motion, such as Breath of the Wild's tilt puzzles in Cemu, get the phone's movement, with
+no PC app ([how](#-motion-sensor-motion-for-emulators)). Details in the [release notes](RELEASE_NOTES.md).
 
-SHA-256: `d00f16f162a787256f8ef1e354f5d2b32e2492ea718d517226ef4e3edfe4621a`
+SHA-256: `cb46515970656c3707c88e0bc0630bf6f06d7a7c6c8561f9ad1e6c0f663110c5`
 
 ### 💻 2. PC app: only for PC games and ports
 

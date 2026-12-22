@@ -1,5 +1,18 @@
 # Release notes
 
+## ZORIN 3.18.0 (versionCode 41), 2026-12-22: a cleaner D-pad
+
+Installs over 3.14.2 to 3.17.0 (same signing key, still the debug key): loadouts and settings stay. Coming from
+3.14.1 or earlier, or from PadLink: uninstall the older app first.
+
+- **The D-pad is just its four buttons now:** the round plate and ring behind them are gone, in every button style,
+  and each button is bigger (about 50% more area, about the size of the face buttons). The arrows stay where they
+  were.
+- **It works exactly as before:** the touch area is still the whole D-pad square, with the same directions and
+  diagonals. Nothing else on the screen changed (all screens compared pixel by pixel with 3.17.0).
+- Tests: 575 unit tests (572 passed, 3 skipped; Bluetooth mocked). New: DpadLookTest (8). Not yet verified on a
+  real phone.
+
 ## ZORIN 3.17.0 (versionCode 40), 2026-12-21: Invert gyro up/down
 
 Installs over 3.14.2 to 3.16.0 (same signing key, still the debug key): loadouts and settings stay. Coming from
