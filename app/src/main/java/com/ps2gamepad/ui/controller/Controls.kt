@@ -23,10 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
@@ -256,8 +257,9 @@ fun DigitalButton(
 /**
  * D-pad as one control: the direction comes from the finger position relative to the centre,
  * so sliding between arrows and diagonals works. Several fingers are combined.
- * 3.18.0: drawn as the four buttons only (no round base plate or ring behind them), each as big as its place
- * allows ([DpadGeometry]). The touch area is unchanged: the whole square, as before.
+ * 3.19.0: drawn as one cross like a real D-pad ([DpadGeometry]): an arrow in each arm and a dimple in the middle,
+ * in the chosen button style. Each arm has its own click effect: only the pressed arm (two for a diagonal) is drawn
+ * in the style's pressed look. The touch area is unchanged: the whole square, as before.
  */
 @Composable
 fun DpadControl(input: ControllerInputManager, resetKey: Int, modifier: Modifier = Modifier) {
@@ -286,37 +288,107 @@ fun DpadControl(input: ControllerInputManager, resetKey: Int, modifier: Modifier
         val s = size.minDimension
         val c = center
         val depth = (s * 0.03f).coerceIn(2f, 8f)
-        // 3.18.0: no base plate or ring any more, only the four buttons, bigger
-        val off = s * DpadGeometry.OFFSET
-        val r = s * DpadGeometry.RADIUS
-        fun dir(dx: Float, dy: Float, angleDeg: Float, active: Boolean) {
-            val bc = Offset(c.x + dx * off, c.y + dy * off)
-            neuPath(circlePath(bc, r), neu, active, depth, style = buttonStyle)
-            if (labels) rotate(angleDeg, bc) {
-                val g = r * 0.42f
-                val chevron = Path().apply { moveTo(bc.x - g, bc.y + g * 0.45f); lineTo(bc.x, bc.y - g * 0.55f); lineTo(bc.x + g, bc.y + g * 0.45f) }
-                drawPath(chevron, if (active) skin.labelPressed else skin.label, style = Stroke(width = r * 0.16f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            }
-        }
         val h = dpad.hat
-        dir(0f, -1f, 0f, h == Hat.UP || h == Hat.UP_LEFT || h == Hat.UP_RIGHT)
-        dir(1f, 0f, 90f, h == Hat.RIGHT || h == Hat.UP_RIGHT || h == Hat.DOWN_RIGHT)
-        dir(0f, 1f, 180f, h == Hat.DOWN || h == Hat.DOWN_LEFT || h == Hat.DOWN_RIGHT)
-        dir(-1f, 0f, 270f, h == Hat.LEFT || h == Hat.UP_LEFT || h == Hat.DOWN_LEFT)
+        // the four arms: direction from the middle, and whether that direction is pressed right now
+        val arms = listOf(
+            Offset(0f, -1f) to (h == Hat.UP || h == Hat.UP_LEFT || h == Hat.UP_RIGHT),
+            Offset(1f, 0f) to (h == Hat.RIGHT || h == Hat.UP_RIGHT || h == Hat.DOWN_RIGHT),
+            Offset(0f, 1f) to (h == Hat.DOWN || h == Hat.DOWN_LEFT || h == Hat.DOWN_RIGHT),
+            Offset(-1f, 0f) to (h == Hat.LEFT || h == Hat.UP_LEFT || h == Hat.DOWN_LEFT),
+        )
+        // 3.19.0: one cross; the pressed arms (their quarter of the cross, cut along the diagonals) get the click effect
+        val cross = DpadGeometry.crossPath(c, s)
+        val pressed = Path().apply { for ((dir, on) in arms) if (on) addPath(DpadGeometry.wedgePath(c, s, dir)) }
+        if (pressed.isEmpty) {
+            neuPath(cross, neu, false, depth, style = buttonStyle)
+        } else {
+            clipPath(pressed, ClipOp.Difference) { neuPath(cross, neu, false, depth, style = buttonStyle) }
+            clipPath(pressed) { neuPath(cross, neu, true, depth, style = buttonStyle) }
+        }
+        // dimple in the middle: the spot that presses nothing (inside the touch dead zone)
+        val dimple = s * DpadGeometry.DIMPLE
+        if (buttonStyle != ButtonStyle.OUTLINE) {
+            drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.14f)), center = c, radius = dimple), radius = dimple, center = c)
+        }
+        drawCircle(neu.ring.copy(alpha = 0.35f), radius = dimple, center = c, style = Stroke(width = (depth * 0.35f).coerceAtLeast(1f)))
+        // arrows (with "Show button labels", like the other buttons' labels)
+        if (labels) for ((dir, on) in arms) {
+            val arrow = DpadGeometry.arrowPath(c, s, dir)
+            val color = if (on) skin.labelPressed else skin.label
+            drawPath(arrow, color)
+            drawPath(arrow, color, style = Stroke(width = s * 0.014f, join = androidx.compose.ui.graphics.StrokeJoin.Round)) // soft corners
+        }
     }
 }
 
 /**
- * 3.18.0: where the D-pad's four round buttons are drawn, as fractions of the D-pad's size. The centres are where they
- * always were; the buttons fill their place: neighbours keep a small gap and nothing reaches past where the old base
- * ring was (0.48). Every point of a button lies outside the touch dead zone and presses that button's direction
- * (StickMath.dpadFromOffset; at its sides, next to a neighbour, together with that neighbour's direction, as before).
+ * 3.19.0: the D-pad's cross, as fractions of the D-pad's size (the shortest side). It reaches as far as the 3.18.0
+ * buttons did (0.48); the dimple in the middle lies inside the touch dead zone (0.09). Every point of an arm presses
+ * that arm's direction (StickMath.dpadFromOffset; near the middle, at an arm's sides, together with the neighbour's
+ * direction, as with every earlier D-pad).
  */
 internal object DpadGeometry {
-    /** Distance of each button's centre from the middle (unchanged). */
-    const val OFFSET = 0.29f
-    /** Button radius (was 0.155 with the base plate). */
-    const val RADIUS = 0.19f
+    /** From the middle to the end of an arm. */
+    const val HALF_LENGTH = 0.48f
+    /** Half an arm's width (each arm is 0.34 wide). */
+    const val HALF_ARM = 0.17f
+    /** Rounding of the arm ends. */
+    const val CORNER = 0.06f
+    /** Rounding of the corners between two arms. */
+    const val INNER_CORNER = 0.025f
+    /** Radius of the dimple in the middle. */
+    const val DIMPLE = 0.08f
+    /** Distance of each arrow's centre from the middle, and half its width. */
+    const val ARROW_AT = 0.31f
+    const val ARROW_HALF_WIDTH = 0.075f
+
+    /** The cross outline around [c] for a D-pad of size [s]. */
+    fun crossPath(c: Offset, s: Float): Path {
+        val a = HALF_ARM * s; val l = HALF_LENGTH * s; val r = CORNER * s; val ri = INNER_CORNER * s
+        fun p(x: Float, y: Float) = Offset(c.x + x, c.y + y)
+        return Path().apply {
+            // clockwise from the up arm's left side; outer corners rounded, the four inner corners slightly
+            p(-a, -l + r).let { moveTo(it.x, it.y) }
+            quad(p(-a, -l), p(-a + r, -l)); line(p(a - r, -l)); quad(p(a, -l), p(a, -l + r))
+            line(p(a, -a - ri)); quad(p(a, -a), p(a + ri, -a))
+            line(p(l - r, -a)); quad(p(l, -a), p(l, -a + r)); line(p(l, a - r)); quad(p(l, a), p(l - r, a))
+            line(p(a + ri, a)); quad(p(a, a), p(a, a + ri))
+            line(p(a, l - r)); quad(p(a, l), p(a - r, l)); line(p(-a + r, l)); quad(p(-a, l), p(-a, l - r))
+            line(p(-a, a + ri)); quad(p(-a, a), p(-a - ri, a))
+            line(p(-l + r, a)); quad(p(-l, a), p(-l, a - r)); line(p(-l, -a + r)); quad(p(-l, -a), p(-l + r, -a))
+            line(p(-a - ri, -a)); quad(p(-a, -a), p(-a, -a - ri))
+            close()
+        }
+    }
+
+    /** The quarter of the D-pad that belongs to the arm pointing to [dir]: the wedge between the two diagonals. */
+    fun wedgePath(c: Offset, s: Float, dir: Offset): Path {
+        val far = 2f * s // well past the D-pad's edge, so strokes there are inside too
+        val perp = Offset(-dir.y, dir.x)
+        return Path().apply {
+            moveTo(c.x, c.y)
+            lineTo(c.x + (dir.x + perp.x) * far, c.y + (dir.y + perp.y) * far)
+            lineTo(c.x + (dir.x - perp.x) * far, c.y + (dir.y - perp.y) * far)
+            close()
+        }
+    }
+
+    /** The arrow (a triangle pointing outwards) in the arm pointing to [dir]. */
+    fun arrowPath(c: Offset, s: Float, dir: Offset): Path {
+        val at = ARROW_AT * s; val w = ARROW_HALF_WIDTH * s
+        val perp = Offset(-dir.y, dir.x)
+        val tip = c + dir * (at + w * 0.8f)
+        val base = c + dir * (at - w * 0.6f)
+        return Path().apply {
+            moveTo(tip.x, tip.y)
+            lineTo(base.x + perp.x * w, base.y + perp.y * w)
+            lineTo(base.x - perp.x * w, base.y - perp.y * w)
+            close()
+        }
+    }
+
+    private fun Path.line(o: Offset) = lineTo(o.x, o.y)
+    private fun Path.quad(control: Offset, to: Offset) = quadraticTo(control.x, control.y, to.x, to.y)
 }
 
 /** Geometry of the face-button diamond for a given spacing (fractions of the cluster size). */

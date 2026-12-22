@@ -23,6 +23,7 @@ import com.ps2gamepad.ui.controller.DpadGeometry
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -31,73 +32,67 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /*
- * 3.18.0 D-pad look: the four buttons only (no round base plate or ring), each as big as its place allows.
- * Only the drawing changed; the touch area and the direction logic are the same as before (ControllerUiTest checks
- * taps and slides). Bluetooth is a MOCK.
+ * 3.19.0 D-pad: one cross like a real D-pad (arrow in each arm, dimple in the middle), in every button style, with a
+ * click effect on each arm. Only the drawing changed; the touch area and the direction logic are the same as before
+ * (ControllerUiTest checks taps and slides). Bluetooth is a MOCK.
  */
 
-/** The four D-pad buttons: unit direction from the middle, and the direction they press. */
-private val BUTTONS = listOf(
+/** The four arms: unit direction from the middle and the direction they press. */
+private val ARMS = listOf(
     Triple(0f, -1f, Hat.UP), Triple(1f, 0f, Hat.RIGHT), Triple(0f, 1f, Hat.DOWN), Triple(-1f, 0f, Hat.LEFT),
 )
 
-/** The button radius before 3.18.0 (with the base plate). */
-private const val OLD_RADIUS = 0.155f
+/** A point at [along] towards the arm's end and [across] to its side, in fractions of the D-pad's size. */
+private fun armPoint(dx: Float, dy: Float, along: Float, across: Float) = (dx * along - dy * across) to (dy * along + dx * across)
 
 // ------------------------------------------------------------------ geometry (no Android needed)
 
 class DpadGeometryTest {
-    private val o = DpadGeometry.OFFSET
-    private val r = DpadGeometry.RADIUS
+    private val g = DpadGeometry
 
     /** The D-pad's direction for a point given in fractions of its size (the control passes radius = size / 2). */
     private fun pressAt(x: Float, y: Float) = StickMath.dpadFromOffset(x, y, 0.5f)
 
-    @Test fun theButtonsAreBiggerThanBefore() {
-        assertTrue("radius $r, was $OLD_RADIUS", r >= OLD_RADIUS * 1.2f)
-        assertEquals("the centres did not move", 0.29f, o, 0f)
+    @Test fun theCrossFitsItsSquare() {
+        assertTrue("arms end inside the square", g.HALF_LENGTH <= 0.48f)
+        assertTrue("arms are thick enough for a thumb", g.HALF_ARM in 0.14f..0.2f)
+        assertTrue(g.CORNER < g.HALF_ARM && g.INNER_CORNER < g.CORNER)
+        assertTrue("arrow inside its arm", g.ARROW_AT + g.ARROW_HALF_WIDTH * 0.8f < g.HALF_LENGTH && g.ARROW_HALF_WIDTH < g.HALF_ARM)
+        assertTrue("arrow outside the middle square", g.ARROW_AT - g.ARROW_HALF_WIDTH * 0.6f > g.HALF_ARM)
     }
 
-    @Test fun theyStayInsideTheirSquareAndDoNotTouchEachOther() {
-        assertTrue("no further out than the old base ring", o + r <= 0.48f)
-        val gap = o * sqrt(2f) - 2 * r // between two neighbours (up and right)
-        assertTrue("gap between neighbours: $gap", gap >= 0.02f)
-    }
-
-    @Test fun everyPointOfAButtonPressesItsOwnDirection() {
-        for ((dx, dy, hat) in BUTTONS) {
+    @Test fun everyPointOfAnArmPressesItsOwnDirection() {
+        for ((dx, dy, hat) in ARMS) {
             var points = 0
-            for (i in -20..20) for (j in -20..20) {
-                val px = i / 20f * r
-                val py = j / 20f * r
-                if (hypot(px, py) > r) continue
-                val d = pressAt(dx * o + px, dy * o + py)
+            for (i in 0..30) for (j in -15..15) {
+                val along = g.HALF_ARM + (g.HALF_LENGTH - g.HALF_ARM) * i / 30f
+                val (x, y) = armPoint(dx, dy, along, g.HALF_ARM * j / 15f)
+                val d = pressAt(x, y)
                 val own = when (hat) { Hat.UP -> d.up; Hat.DOWN -> d.down; Hat.LEFT -> d.left; else -> d.right }
                 val opposite = when (hat) { Hat.UP -> d.down; Hat.DOWN -> d.up; Hat.LEFT -> d.right; else -> d.left }
-                assertTrue("$hat button at ($px, $py) pressed ${d.hat}", own)
-                assertFalse("$hat button at ($px, $py) pressed the opposite", opposite)
+                assertTrue("$hat arm at ($x, $y) pressed ${d.hat}", own)
+                assertFalse("$hat arm at ($x, $y) pressed the opposite", opposite)
                 points++
             }
-            assertTrue(points > 1000)
+            assertEquals(31 * 31, points)
         }
     }
 
-    @Test fun theMiddleAndTheOuterPartOfEachButtonPressOnlyItsDirection() {
-        for ((dx, dy, hat) in BUTTONS) {
-            assertEquals("$hat centre", hat, pressAt(dx * o, dy * o).hat)
-            assertEquals("$hat outer part", hat, pressAt(dx * (o + 0.9f * r), dy * (o + 0.9f * r)).hat)
+    @Test fun theArrowAndTheEndOfEachArmPressOnlyItsDirection() {
+        for ((dx, dy, hat) in ARMS) {
+            assertEquals("$hat arrow", hat, pressAt(dx * g.ARROW_AT, dy * g.ARROW_AT).hat)
+            assertEquals("$hat end", hat, pressAt(dx * 0.44f, dy * 0.44f).hat)
         }
     }
 
-    @Test fun theMiddleOfTheDpadPressesNothingAndNoButtonReachesIt() {
+    @Test fun theDimpleIsTheSpotThatPressesNothing() {
+        assertTrue("dimple inside the touch dead zone (0.18 of the radius = 0.09 of the size)", g.DIMPLE < 0.18f * 0.5f)
         assertEquals(Hat.NEUTRAL, pressAt(0f, 0f).hat)
-        assertTrue("every button starts outside the touch dead zone (0.18 of the radius)", o - r > 0.18f * 0.5f)
+        for ((dx, dy, _) in ARMS) assertEquals(Hat.NEUTRAL, pressAt(dx * g.DIMPLE * 0.99f, dy * g.DIMPLE * 0.99f).hat)
     }
 }
 
@@ -125,46 +120,88 @@ class DpadPictureUiTest {
         return bmp to rule.onNodeWithTag("dpad").fetchSemanticsNode().boundsInWindow
     }
 
-    /** True when the pixel at (fx, fy) from the D-pad's middle (fractions of its size) is the black background. */
-    private fun Pair<Bitmap, Rect>.black(fx: Float, fy: Float): Boolean {
+    /** The colour at (fx, fy) from the D-pad's middle, in fractions of its size. */
+    private fun Pair<Bitmap, Rect>.px(fx: Float, fy: Float): Int {
         val (bmp, b) = this
         val s = min(b.width, b.height)
-        return bmp.getPixel((b.center.x + fx * s).roundToInt(), (b.center.y + fy * s).roundToInt()) == android.graphics.Color.BLACK
+        return bmp.getPixel((b.center.x + fx * s).roundToInt(), (b.center.y + fy * s).roundToInt())
     }
 
-    @Test fun noCircleIsDrawnBehindTheButtonsInAnyStyle() {
-        for (style in ButtonStyle.entries) {
-            rule.runOnIdle { vm.updateAppearance { it.copy(buttonStyle = style) } }
+    private fun Pair<Bitmap, Rect>.black(fx: Float, fy: Float) = px(fx, fy) == android.graphics.Color.BLACK
+
+    /** Holds a finger at (fx, fy) from the D-pad's middle while [block] runs. */
+    private fun <T> holding(fx: Float, fy: Float, block: () -> T): T {
+        val root = rule.onNodeWithTag("controller")
+        val r = root.fetchSemanticsNode().boundsInRoot
+        val b = rule.onNodeWithTag("dpad").fetchSemanticsNode().boundsInRoot
+        val s = min(b.width, b.height)
+        root.performTouchInput { down(0, Offset(b.center.x + fx * s - r.left, b.center.y + fy * s - r.top)) }
+        rule.waitForIdle()
+        try { return block() } finally { root.performTouchInput { up(0) }; rule.waitForIdle() }
+    }
+
+    private fun style(st: ButtonStyle) = rule.runOnIdle { vm.updateAppearance { it.copy(buttonStyle = st) } }
+
+    @Test fun itIsACrossInEveryStyle() {
+        for (st in ButtonStyle.entries) {
+            style(st)
             val pic = snapshot()
-            assertTrue("$style: the middle is empty", pic.black(0f, 0f))
+            for ((dx, dy, hat) in ARMS) {
+                // body of the arm, beside its arrow (Outline draws no body, only the edge: look along the arm's side)
+                val drawn = if (st == ButtonStyle.OUTLINE) (0..8).any { k -> val (x, y) = armPoint(dx, dy, 0.40f, 0.16f + k * 0.0025f); !pic.black(x, y) }
+                    else armPoint(dx, dy, 0.40f, 0.12f).let { (x, y) -> !pic.black(x, y) }
+                assertTrue("$st: $hat arm drawn", drawn)
+                assertFalse("$st: $hat arrow drawn", pic.black(dx * DpadGeometry.ARROW_AT, dy * DpadGeometry.ARROW_AT))
+                assertFalse("$st: middle of the cross drawn", pic.black(dx * 0.13f, dy * 0.13f) && st != ButtonStyle.OUTLINE)
+            }
             for ((sx, sy) in listOf(1f to -1f, 1f to 1f, -1f to 1f, -1f to -1f)) {
-                // between two buttons (inside the old base plate) and where the old ring was
-                assertTrue("$style: gap between buttons at ($sx, $sy)", pic.black(sx * 0.283f, sy * 0.283f))
-                assertTrue("$style: no ring at ($sx, $sy)", pic.black(sx * 0.339f, sy * 0.339f))
+                // outside the cross: between two arms and in the corners (where the old round buttons and plate were)
+                assertTrue("$st: empty between arms at ($sx, $sy)", pic.black(sx * 0.283f, sy * 0.283f))
+                assertTrue("$st: empty corner at ($sx, $sy)", pic.black(sx * 0.40f, sy * 0.40f))
             }
         }
     }
 
-    @Test fun eachButtonIsDrawnBiggerInEveryStyle() {
-        for (style in ButtonStyle.entries) {
-            rule.runOnIdle { vm.updateAppearance { it.copy(buttonStyle = style) } }
-            val pic = snapshot()
-            for ((dx, dy, hat) in BUTTONS) {
-                assertFalse("$style: $hat button drawn at its centre", style != ButtonStyle.OUTLINE && pic.black(dx * 0.29f, dy * 0.29f))
-                // past the old edge and its rim (0.29 + 0.155 = 0.445): with no plate any more (checked above), only the
-                // bigger button (edge at 0.48) can be there
-                val lit = (0..5).any { k -> val d = 0.46f + k * 0.005f; !pic.black(dx * d, dy * d) }
-                assertTrue("$style: $hat button reaches past its old edge", lit)
+    @Test fun pressingAnArmShowsTheClickEffectOnThatArmOnlyInEveryStyle() {
+        for (st in ButtonStyle.entries) {
+            style(st)
+            val idle = snapshot()
+            /** A spot in each arm's body, beside the arrow, away from the edges and the middle. */
+            fun spot(dx: Float, dy: Float) = armPoint(dx, dy, 0.40f, 0.11f)
+            for ((dx, dy, hat) in ARMS) {
+                val pressed = holding(dx * 0.42f, dy * 0.42f) {
+                    assertEquals("$st: the finger presses $hat", hat, vm.gamepad.value.dpad.hat)
+                    snapshot()
+                }
+                for ((ox, oy, other) in ARMS) {
+                    val (x, y) = spot(ox, oy)
+                    if (other == hat) assertNotEquals("$st: $hat arm shows the click", idle.px(x, y), pressed.px(x, y))
+                    else assertEquals("$st: pressing $hat leaves the $other arm as it was", idle.px(x, y), pressed.px(x, y))
+                }
             }
+            assertEquals("$st: back to normal after letting go", idle.px(0.11f, -0.40f), snapshot().px(0.11f, -0.40f))
         }
+    }
+
+    @Test fun aDiagonalShowsTheClickOnBothArms() {
+        style(ButtonStyle.REAL)
+        val idle = snapshot()
+        val pressed = holding(0.30f, -0.30f) {
+            assertEquals(Hat.UP_RIGHT, vm.gamepad.value.dpad.hat)
+            snapshot()
+        }
+        assertNotEquals("up", idle.px(0.11f, -0.40f), pressed.px(0.11f, -0.40f))
+        assertNotEquals("right", idle.px(0.40f, 0.11f), pressed.px(0.40f, 0.11f))
+        assertEquals("down unchanged", idle.px(-0.11f, 0.40f), pressed.px(-0.11f, 0.40f))
+        assertEquals("left unchanged", idle.px(-0.40f, -0.11f), pressed.px(-0.40f, -0.11f))
     }
 }
 
-// ------------------------------------------------------------------ touch on the drawn buttons (real UI)
+// ------------------------------------------------------------------ touch on the drawn cross (real UI)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w891dp-h411dp-land")
-class DpadTouchOnTheBiggerButtonsUiTest {
+class DpadTouchOnTheCrossUiTest {
     @get:Rule val rule = createComposeRule()
     private val hid = FakeHid()
     private lateinit var vm: MainViewModel
@@ -198,14 +235,12 @@ class DpadTouchOnTheBiggerButtonsUiTest {
         return hat
     }
 
-    @Test fun eachButtonPressesItsDirectionFromTheMiddleToItsNewOuterPart() {
-        val o = DpadGeometry.OFFSET
-        val r = DpadGeometry.RADIUS
-        for ((dx, dy, hat) in BUTTONS) {
-            assertEquals("$hat centre", hat, press(dx * o, dy * o))
-            assertEquals("$hat outer part (only covered since the buttons grew)", hat, press(dx * (o + 0.9f * r), dy * (o + 0.9f * r)))
+    @Test fun eachArmPressesItsDirectionAndTheMiddlePressesNothing() {
+        for ((dx, dy, hat) in ARMS) {
+            assertEquals("$hat arrow", hat, press(dx * DpadGeometry.ARROW_AT, dy * DpadGeometry.ARROW_AT))
+            assertEquals("$hat end of the arm", hat, press(dx * 0.45f, dy * 0.45f))
         }
-        assertEquals("the gap between up and right is still the diagonal", Hat.UP_RIGHT, press(0.283f, -0.283f))
-        assertEquals("the middle presses nothing", Hat.NEUTRAL, press(0f, 0f))
+        assertEquals("between up and right: the diagonal, as before", Hat.UP_RIGHT, press(0.283f, -0.283f))
+        assertEquals("the dimple presses nothing", Hat.NEUTRAL, press(0f, 0f))
     }
 }
